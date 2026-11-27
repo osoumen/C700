@@ -33,6 +33,27 @@ tools/c700state/statecheck.sh check tests/state-golden <C700.component> <C700.vs
 - プラグインの代わりに `-` を渡すと、その形式の round-trip を省略する。
 - 基準データは、作成時点の `C700Properties.cpp` の表でデコードしている。表に項目を追加したら基準データを作り直す。
 
+## Logic のプロジェクトから元のデータを取り出す
+
+Logic でプロジェクトを開いて aupreset を書き出すと、インストール済みの C700 で一度 round-trip したデータになり、旧データ向けの補正が済んでしまう。元のデータを確かめたいときは、プロジェクトファイルから直接取り出す:
+
+```bash
+tools/c700state/extract_logic.py <出力dir> <プロジェクト.lso|.logic|.logicx ...>
+```
+
+- Logic はプラグインの ClassInfo を XML plist のまま埋め込んでいる。古い `.lso`、`.logic` パッケージの `LgDoc/documentData`、`.logicx` の `ProjectData`（`Project File Backups` も含む）のどれからでも取り出せる。
+- 内容が同じものは1つにまとめる。プロジェクトファイルには書き込まない。
+- 取り出したディレクトリを `statecheck.sh` の入力ディレクトリに指定する。
+- 取り出したデータにはサンプル、曲名、ファイルパスが含まれる。取り出したデータも、それから作った基準データも、リポジトリには入れず手元に置く:
+
+  ```bash
+  tools/c700state/statecheck.sh make  <手元dir>/golden <C700.component> <C700.vst> <手元dir>/logic
+  ```
+
+  ```bash
+  tools/c700state/statecheck.sh check <手元dir>/golden <C700.component> <C700.vst> <手元dir>/logic
+  ```
+
 ## 注意
 
 - Apple Silicon では署名のないプラグインは読み込めない。`dist/macosx` のバイナリは未署名なので、コピーしてアドホック署名してから使う（`codesign -f -s - <コピー>`）。
