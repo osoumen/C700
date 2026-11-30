@@ -5,6 +5,7 @@
 
 #if IPLUG_EDITOR
 #include "IGraphics.h"
+#include "C700UIHost.h"
 
-void C700BuildUI(iplug::igraphics::IGraphics* g);
+void C700BuildUI(iplug::igraphics::IGraphics* g, C700UIHost* host);
 #endif

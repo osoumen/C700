@@ -3,12 +3,16 @@
 #pragma once
 
 #include "IPlug_include_in_plug_hdr.h"
+#include "C700UIHost.h"
+#include "C700Properties.h"
+
+#include <map>
 
 class C700Kernel;
 
 using namespace iplug;
 
-class C700Plugin final : public Plugin
+class C700Plugin final : public Plugin, public C700UIHost
 {
 public:
   C700Plugin(const InstanceInfo& info);
@@ -46,6 +50,13 @@ public:
   OSStatus GetState(CFPropertyListRef* ppPropList) override;
 #endif
 
+  // C700UIHost（GUI からのプロパティの読み書き。UI スレッドから呼ばれる）
+  double GetPropertyValue(int propId) override;
+  void SetPropertyValue(int propId, double value) override;
+  std::string GetPropertyString(int propId) override;
+  void SetPropertyString(int propId, const char* str) override;
+  int GetBRRSampleCount() override;
+
 private:
   static void PropertyNotifyFunc(int propID, void* userData);
   static void ParameterSetFunc(int paramID, float value, void* userData);
@@ -53,6 +64,7 @@ private:
   static void SetNormalizedParamFunc(int paramID, float value, void* userData);
 
   C700Kernel* mKernel = nullptr;
+  std::map<int, PropertyDescription> mPropertyParams;   // プロパティの型を調べるため（C700Properties.cpp の表）
 
   // 状態の復元中かどうか。復元中にカーネルが変えたパラメータはホストに通知しない（ParameterSetFunc）
   int mRestoringState = 0;

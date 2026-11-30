@@ -63,6 +63,7 @@ set(C700_PLUGIN_SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/C700UI.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/C700UI.h
   ${CMAKE_CURRENT_SOURCE_DIR}/C700Controls.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/C700UIHost.h
 )
 
 # 旧ビルドのプレフィックスヘッダの代わり（MAC マクロ、標準ヘッダ、CoreFoundation）

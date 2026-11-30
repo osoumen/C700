@@ -1,13 +1,21 @@
 // C700 の iPlug2 版の GUI 部品（IGraphics）。
 // 旧 GUI（VSTGUI 3）の自作部品（MyKnob、MySlider、MyParamDisplay、MyTextEdit、LabelOnOffButton など）と
 // 同じ見た目と操作になるように作る。
+//
+// 部品はパラメータにもプロパティにもつなげる:
+//   - パラメータ: IControl の paramIdx でつなぐ。ホストへの通知などは iPlug2 が行う
+//   - プロパティ: PropertyBound<部品> でつなぐ。描画のたびにカーネルの値を読み直し、操作されたら書き込む
+// どちらの場合も、部品の値（0〜1）と実際の値の変換には C700Range の範囲を使う（線形。iPlug2 のパラメータと同じ）。
 #pragma once
 
 #include "IControl.h"
 #include "IControls.h"
+#include "C700UIHost.h"
 
 #include <cmath>
 #include <cstdio>
+#include <functional>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -23,20 +31,105 @@ static const IColor kValueTextColor(255, 180, 248, 255); // 数値の表示と�
 // 旧 GUI の矩形（x, y, w, h）を IRECT にする
 inline IRECT RectXYWH(int x, int y, int w, int h) { return IRECT((float)x, (float)y, (float)(x + w), (float)(y + h)); }
 
-// パラメータの実際の値（正規化前）
-inline double RealValue(const IControl& c)
+// ---------------------------------------------------------------------------
+// 部品の値（0〜1）と実際の値の変換
+class C700Range
 {
-  const IParam* p = c.GetParam();
-  return p ? p->FromNormalized(c.GetValue()) : c.GetValue();
-}
+public:
+  void SetRange(double minValue, double maxValue) { mMin = minValue; mMax = maxValue; }
+  double ToReal(double normalized) const { return mMin + normalized * (mMax - mMin); }
+  double ToNorm(double real) const
+  {
+    if (mMax == mMin)
+      return 0.;
+    const double n = (real - mMin) / (mMax - mMin);
+    return n < 0. ? 0. : (n > 1. ? 1. : n);
+  }
+  double RangeMin() const { return mMin; }
+  double RangeMax() const { return mMax; }
+
+protected:
+  double mMin = 0., mMax = 1.;
+};
+
+// ---------------------------------------------------------------------------
+// プロパティへのつなぎ方
+struct PropertyAccess
+{
+  C700UIHost* host = nullptr;
+  int propId = -1;
+  // カーネルの値と部品の実際の値の変換（ループポイントの BRR 単位とサンプル単位など）。無ければそのまま
+  std::function<double(double)> toControl;
+  std::function<double(double)> fromControl;
+  // 範囲の最大値が変わる場合（ループポイントは音色のサンプル数まで）
+  std::function<double()> dynamicMax;
+};
+
+// 部品 Base をプロパティにつなぐ。Base は C700Range を持つ部品
+template <class Base>
+class PropertyBound : public Base
+{
+public:
+  template <typename... Args>
+  PropertyBound(const PropertyAccess& access, Args&&... args)
+  : Base(std::forward<Args>(args)...), mAccess(access) {}
+
+  // 描画が必要かを調べるときに、カーネルの値を読み直す（カーネル側の変化を反映する）
+  bool IsDirty() override
+  {
+    Refresh();
+    return Base::IsDirty();
+  }
+
+  // 操作されたら（triggerAction）カーネルに書き込む
+  void SetDirty(bool triggerAction = true, int valIdx = kNoValIdx) override
+  {
+    Base::SetDirty(triggerAction, valIdx);
+    if (triggerAction && mAccess.host)
+    {
+      const double real = this->ToReal(this->GetValue());
+      mAccess.host->SetPropertyValue(mAccess.propId, mAccess.fromControl ? mAccess.fromControl(real) : real);
+      mLast = std::numeric_limits<double>::quiet_NaN();   // カーネルが値を丸めることがあるので読み直す
+    }
+  }
+
+private:
+  void Refresh()
+  {
+    if (!mAccess.host)
+      return;
+    bool changed = false;
+    if (mAccess.dynamicMax)
+    {
+      const double newMax = mAccess.dynamicMax();
+      if (newMax != this->RangeMax())
+      {
+        this->SetRange(this->RangeMin(), newMax);
+        changed = true;
+      }
+    }
+    double v = mAccess.host->GetPropertyValue(mAccess.propId);
+    if (mAccess.toControl)
+      v = mAccess.toControl(v);
+    if (changed || !(v == mLast))
+    {
+      mLast = v;
+      Base::SetValue(this->ToNorm(v));
+      Base::SetDirty(false);
+    }
+  }
+
+  PropertyAccess mAccess;
+  double mLast = std::numeric_limits<double>::quiet_NaN();
+};
 
 // ---------------------------------------------------------------------------
 // ノブ（CMyKnob）: 背景画像の上に、中心から針を描く。
 // VSTGUI の CKnob と同じく、値 0 で 225 度（左下）、値 1 で -45 度（右下）。時計回りに 270 度。
-class C700Knob : public IKnobControlBase
+class C700Knob : public IKnobControlBase, public C700Range
 {
 public:
-  C700Knob(const IRECT& bounds, const IBitmap& background, int paramIdx)
+  C700Knob(const IRECT& bounds, int paramIdx, const IBitmap& background)
   : IKnobControlBase(bounds, paramIdx), mBackground(background) {}
 
   void Draw(IGraphics& g) override
@@ -59,11 +152,11 @@ private:
 
 // ---------------------------------------------------------------------------
 // スライダー（CMySlider）: 中心線を描いてから、つまみの画像を描く。
-class C700Slider : public IBSliderControl
+class C700Slider : public IBSliderControl, public C700Range
 {
 public:
-  C700Slider(const IRECT& bounds, const IBitmap& handle, int paramIdx, EDirection dir)
-  : IBSliderControl(bounds, handle, IBitmap(), paramIdx, dir) {}
+  C700Slider(const IRECT& bounds, int paramIdx, const IBitmap& handle, EDirection dir, bool integerOnly)
+  : IBSliderControl(bounds, handle, IBitmap(), paramIdx, dir), mIntegerOnly(integerOnly) {}
 
   void Draw(IGraphics& g) override
   {
@@ -74,22 +167,22 @@ public:
     IBSliderControl::Draw(g);
   }
 
-  // 旧 GUI と同じく、スライダーで設定できるのは整数値だけにする（C700GUI::valueChanged で (int) に切り捨てていた。
-  // 例外の EQ バンドはパラメータではないので、ここには来ない）
+  // 旧 GUI と同じく、スライダーで設定できるのは整数値だけにする（C700GUI::valueChanged で (int) に切り捨てていた）。
+  // 例外は EQ のバンド（integerOnly = false）
   void SetDirty(bool triggerAction = true, int valIdx = kNoValIdx) override
   {
-    if (triggerAction)
-    {
-      if (const IParam* p = GetParam())
-        SetValue(p->ToNormalized((double)(int)p->FromNormalized(GetValue())));
-    }
+    if (triggerAction && mIntegerOnly)
+      SetValue(ToNorm((double)(int)ToReal(GetValue())));
     IBSliderControl::SetDirty(triggerAction, valIdx);
   }
+
+private:
+  bool mIntegerOnly;
 };
 
 // ---------------------------------------------------------------------------
 // 数値の表示（CMyParamDisplay）: 値 × 倍率 と単位を表示する。上下にドラッグすると値が変わる（3 ピクセルで 1）。
-class C700ParamDisplay : public IControl
+class C700ParamDisplay : public IControl, public C700Range
 {
 public:
   C700ParamDisplay(const IRECT& bounds, int paramIdx, const IText& text, float multiplier, const char* unit)
@@ -100,44 +193,48 @@ public:
       mUnit.clear();
   }
 
+  // 値によって文字の色を変える（使用 RAM が実機の容量を超えたら赤くする）
+  void SetColorFunc(std::function<IColor(double)> f) { mColorFunc = f; }
+
   void Draw(IGraphics& g) override
   {
     char str[64];
-    const double v = RealValue(*this);
+    const double v = ToReal(GetValue());
     if (mMultiplier < 1)
       snprintf(str, sizeof(str), "%.1f%s", v * mMultiplier, mUnit.c_str());
     else
       snprintf(str, sizeof(str), "%d%s", (int)std::lround(v * mMultiplier), mUnit.c_str());
-    g.DrawText(mText, str, mRECT, &mBlend);
+    IText text = mText;
+    if (mColorFunc)
+      text.mFGColor = mColorFunc(v);
+    g.DrawText(text, str, mRECT, &mBlend);
   }
 
   // ホストへの編集開始・終了の通知は、マウスの押下・解放時に IGraphics が行う
   void OnMouseDown(float x, float y, const IMouseMod& mod) override
   {
     mStartY = y;
-    mStartValue = RealValue(*this);
+    mStartValue = ToReal(GetValue());
   }
 
   void OnMouseDrag(float x, float y, float dX, float dY, const IMouseMod& mod) override
   {
-    const IParam* p = GetParam();
-    if (!p)
-      return;
     const double real = (double)(int)(mStartValue - (y - mStartY) / 3.f);
-    SetValue(p->ToNormalized(real));
+    SetValue(ToNorm(real));
     SetDirty(true);
   }
 
 private:
   float mMultiplier;
   std::string mUnit;
+  std::function<IColor(double)> mColorFunc;
   float mStartY = 0;
   double mStartValue = 0;
 };
 
 // ---------------------------------------------------------------------------
 // 数値の入力欄（CMyTextEdit）: 値を表示し、クリックすると文字入力になる。
-class C700TextEdit : public IControl
+class C700TextEdit : public IControl, public C700Range
 {
 public:
   C700TextEdit(const IRECT& bounds, int paramIdx, const IText& text, bool showDecimal)
@@ -162,17 +259,24 @@ public:
 
   void OnTextEntryCompletion(const char* str, int valIdx) override
   {
-    const IParam* p = GetParam();
     float v;
-    if (!p || !str || sscanf(str, "%f", &v) != 1)
+    if (!str || sscanf(str, "%f", &v) != 1)
       return;
-    SetNonNormalizedValueFromUserInput(0, v);   // ホストへの編集開始・終了の通知も行う
+    if (GetParamIdx() > kNoParameter)
+    {
+      SetNonNormalizedValueFromUserInput(0, v);   // ホストへの編集開始・終了の通知も行う
+    }
+    else
+    {
+      SetValue(ToNorm(v));
+      SetDirty(true);
+    }
   }
 
 private:
   void FormatValue(char* str, size_t size) const
   {
-    const double v = RealValue(*this);
+    const double v = ToReal(GetValue());
     if (mShowDecimal)
       snprintf(str, size, "%.3f", v);
     else
@@ -183,8 +287,49 @@ private:
 };
 
 // ---------------------------------------------------------------------------
+// 文字列の入力欄（CMyTextEdit の自由入力。プログラム名）: 文字列のプロパティを表示し、クリックすると文字入力になる。
+class C700StringEdit : public IControl
+{
+public:
+  C700StringEdit(const IRECT& bounds, C700UIHost* host, int propId, const IText& text)
+  : IControl(bounds), mHost(host), mPropId(propId)
+  {
+    mText = text;
+  }
+
+  bool IsDirty() override
+  {
+    const std::string s = mHost->GetPropertyString(mPropId);
+    if (s != mString)
+    {
+      mString = s;
+      SetDirty(false);
+    }
+    return IControl::IsDirty();
+  }
+
+  void Draw(IGraphics& g) override { g.DrawText(mText, mString.c_str(), mRECT, &mBlend); }
+
+  void OnMouseDown(float x, float y, const IMouseMod& mod) override
+  {
+    GetUI()->CreateTextEntry(*this, mText, mRECT, mString.c_str());
+  }
+
+  void OnTextEntryCompletion(const char* str, int valIdx) override
+  {
+    if (str)
+      mHost->SetPropertyString(mPropId, str);
+  }
+
+private:
+  C700UIHost* mHost;
+  int mPropId;
+  std::string mString;
+};
+
+// ---------------------------------------------------------------------------
 // ラベル付きのオン/オフボタン（CLabelOnOffButton）: 2 状態の画像（縦に並ぶ）と、その右に文字。
-class C700LabelOnOffButton : public IControl
+class C700LabelOnOffButton : public IControl, public C700Range
 {
 public:
   C700LabelOnOffButton(const IRECT& bounds, int paramIdx, const IBitmap& bitmap, const char* label, const IText& text)
@@ -214,7 +359,7 @@ private:
 
 // ---------------------------------------------------------------------------
 // 横方向の切り替え（CHorizontalSwitch）: N 状態の画像（縦に並ぶ）。クリックした横位置で状態を選ぶ。
-class C700HorizontalSwitch : public IControl
+class C700HorizontalSwitch : public IControl, public C700Range
 {
 public:
   C700HorizontalSwitch(const IRECT& bounds, int paramIdx, const IBitmap& bitmap)
@@ -246,8 +391,101 @@ private:
 };
 
 // ---------------------------------------------------------------------------
+// 画像の切り替え表示（CMovieBitmap）: N 状態の画像（縦に並ぶ）を値に応じて表示する。操作はできない。
+// 発音中のトラックの表示、実機の接続状態の表示に使う
+class C700MovieBitmap : public IControl, public C700Range
+{
+public:
+  C700MovieBitmap(const IRECT& bounds, const IBitmap& bitmap)
+  : IControl(bounds), mBitmap(bitmap)
+  {
+    SetIgnoreMouse(true);
+  }
+
+  void Draw(IGraphics& g) override
+  {
+    const int n = mBitmap.N();
+    const int state = n > 1 ? (int)std::lround(GetValue() * (n - 1)) : 0;
+    g.DrawBitmap(mBitmap, mRECT, state + 1, &mBlend);
+  }
+
+private:
+  IBitmap mBitmap;
+};
+
+// ---------------------------------------------------------------------------
+// ラジオボタン（旧 GUI では COnOffButton を値で切り替えていた）: プロパティの値が自分の値と同じならオンで表示する。
+// クリックするとプロパティを自分の値にする。トラック（編集するチャンネル）とバンクの選択に使う
+class C700RadioButton : public IControl
+{
+public:
+  C700RadioButton(const IRECT& bounds, const IBitmap& bitmap, C700UIHost* host, int propId, int myValue)
+  : IControl(bounds), mBitmap(bitmap), mHost(host), mPropId(propId), mMyValue(myValue) {}
+
+  bool IsDirty() override
+  {
+    const bool on = (int)mHost->GetPropertyValue(mPropId) == mMyValue;
+    if (on != mOn)
+    {
+      mOn = on;
+      SetDirty(false);
+    }
+    return IControl::IsDirty();
+  }
+
+  void Draw(IGraphics& g) override { g.DrawBitmap(mBitmap, mRECT, mOn ? 2 : 1, &mBlend); }
+
+  void OnMouseDown(float x, float y, const IMouseMod& mod) override
+  {
+    mHost->SetPropertyValue(mPropId, mMyValue);
+  }
+
+private:
+  IBitmap mBitmap;
+  C700UIHost* mHost;
+  int mPropId;
+  int mMyValue;
+  bool mOn = false;
+};
+
+// ---------------------------------------------------------------------------
+// 上下の矢印（CRockerSwitch）: 3 状態の画像（上が押された・押されていない・下が押された）。
+// 上半分を押すと +1、下半分を押すと -1 で onStep を呼ぶ
+class C700Rocker : public IControl
+{
+public:
+  C700Rocker(const IRECT& bounds, const IBitmap& bitmap, std::function<void(int)> onStep)
+  : IControl(bounds), mBitmap(bitmap), mOnStep(onStep) {}
+
+  void Draw(IGraphics& g) override
+  {
+    const int frame = mPressed > 0 ? 1 : (mPressed < 0 ? 3 : 2);
+    g.DrawBitmap(mBitmap, mRECT, frame, &mBlend);
+  }
+
+  void OnMouseDown(float x, float y, const IMouseMod& mod) override
+  {
+    mPressed = y < mRECT.MH() ? 1 : -1;
+    if (mOnStep)
+      mOnStep(mPressed);
+    SetDirty(false);
+  }
+
+  void OnMouseUp(float x, float y, const IMouseMod& mod) override
+  {
+    mPressed = 0;
+    SetDirty(false);
+  }
+
+private:
+  IBitmap mBitmap;
+  std::function<void(int)> mOnStep;
+  int mPressed = 0;
+};
+
+// ---------------------------------------------------------------------------
 // ポップアップメニュー（COptionMenu）: 項目名は ";" 区切り。黒地に水色の文字。
-class C700Menu : public IControl
+class C700Menu : public IControl, public C700Range
 {
 public:
   C700Menu(const IRECT& bounds, int paramIdx, const char* items, const IText& text)
@@ -283,19 +521,18 @@ public:
 
   void OnPopupMenuSelection(IPopupMenu* pSelectedMenu, int valIdx) override
   {
-    const IParam* p = GetParam();
-    if (!pSelectedMenu || !p)
+    if (!pSelectedMenu)
       return;
     const int idx = pSelectedMenu->GetChosenItemIdx();
     if (idx < 0)
       return;
     // 編集開始はマウスの押下時に、終了はメニューを閉じたときに IGraphics が通知する
-    SetValue(p->ToNormalized(idx));
+    SetValue(ToNorm(idx));
     SetDirty(true);
   }
 
 private:
-  int CurrentIndex() const { return (int)std::lround(RealValue(*this)); }
+  int CurrentIndex() const { return (int)std::lround(ToReal(GetValue())); }
 
   std::vector<std::string> mItems;
   IPopupMenu mMenu;

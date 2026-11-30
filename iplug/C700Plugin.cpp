@@ -28,10 +28,11 @@ C700Plugin::C700Plugin(const InstanceInfo& info)
   mLayoutFunc = [&](iplug::igraphics::IGraphics* pGraphics) {
     if (pGraphics->NControls())
       return;
-    C700BuildUI(pGraphics);
+    C700BuildUI(pGraphics, this);
   };
 #endif
 
+  createPropertyParamMap(mPropertyParams);
   mKernel = new C700Kernel();
   mKernel->SetParameterSetFunc(ParameterSetFunc, this);
   // カーネルは通知先が未設定かを確かめずに呼ぶところがある（SetBRRData など）ので、必ず設定する
@@ -63,6 +64,45 @@ void C700Plugin::OnParamChange(int paramIdx)
 
   if (paramIdx == kParam_alwaysDelayNote)
     SetLatency(static_cast<int>(mKernel->GetProcessDelayTime() * GetSampleRate()));
+}
+
+// ---------------------------------------------------------------------------
+// C700UIHost
+
+double C700Plugin::GetPropertyValue(int propId)
+{
+  auto it = mPropertyParams.find(propId);
+  if (it != mPropertyParams.end() && it->second.dataType == propertyDataTypeDouble)
+    return mKernel->GetPropertyDoubleValue(propId);
+  return mKernel->GetPropertyValue(propId);
+}
+
+void C700Plugin::SetPropertyValue(int propId, double value)
+{
+  auto it = mPropertyParams.find(propId);
+  if (it != mPropertyParams.end() && it->second.dataType == propertyDataTypeDouble)
+    mKernel->SetPropertyDoubleValue(propId, value);
+  else
+    mKernel->SetPropertyValue(propId, static_cast<float>(value));
+}
+
+std::string C700Plugin::GetPropertyString(int propId)
+{
+  const char* str = static_cast<const char*>(mKernel->GetPropertyPtrValue(propId));
+  return str ? std::string(str) : std::string();
+}
+
+void C700Plugin::SetPropertyString(int propId, const char* str)
+{
+  if (!str)
+    str = "";
+  mKernel->SetPropertyPtrValue(propId, str, static_cast<int>(strlen(str)) + 1);
+}
+
+int C700Plugin::GetBRRSampleCount()
+{
+  const BRRData* brr = mKernel->GetBRRData();
+  return (brr && brr->data) ? brr->samples() : 0;
 }
 
 // カーネル側でプロパティが変わったとき。GUI を作るときに UI への通知に使う
