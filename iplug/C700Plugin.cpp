@@ -2,6 +2,7 @@
 // C700 のヘッダは iPlug2 のヘッダより先に読み込む（VST3 SDK が RELEASE マクロを定義し直すため。engine_prefix.h 参照）
 #include "C700Kernel.h"
 #include "C700Plugin.h"
+#include "C700UI.h"
 #include "IPlug_include_in_plug_src.h"
 
 #include <cstring>
@@ -19,6 +20,17 @@ C700Plugin::C700Plugin(const InstanceInfo& info)
                             C700Kernel::GetParameterMax(i),
                             0.000001);
   }
+
+#if IPLUG_EDITOR
+  mMakeGraphicsFunc = [&]() {
+    return MakeGraphics(*this, PLUG_WIDTH, PLUG_HEIGHT, PLUG_FPS, GetScaleForScreen(PLUG_WIDTH, PLUG_HEIGHT));
+  };
+  mLayoutFunc = [&](iplug::igraphics::IGraphics* pGraphics) {
+    if (pGraphics->NControls())
+      return;
+    C700BuildUI(pGraphics);
+  };
+#endif
 
   mKernel = new C700Kernel();
   mKernel->SetParameterSetFunc(ParameterSetFunc, this);

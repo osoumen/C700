@@ -13,8 +13,11 @@
 #define PLUG_COPYRIGHT_STR "Copyright osoumen"
 #define PLUG_CLASS_NAME C700Plugin
 
+// iPlug2 は macOS で BUNDLE_DOMAIN.BUNDLE_MFR.<形式>.BUNDLE_NAME のバンドル ID で自分のバンドルを探し、
+// 画像などのリソースを読む。resources/*-Info.plist の CFBundleIdentifier（旧版と同じ
+// com.picopicose.{audiounit,vst,vst3}.C700）と一致させること。一致しないと画像が読めない
 #define BUNDLE_NAME "C700"
-#define BUNDLE_MFR "osoumen"
+#define BUNDLE_MFR "picopicose"
 #define BUNDLE_DOMAIN "com"
 
 #define PLUG_CHANNEL_IO "0-2"
@@ -26,9 +29,10 @@
 #define PLUG_DOES_MIDI_OUT 0
 #define PLUG_DOES_MPE 0
 #define PLUG_DOES_STATE_CHUNKS 1
-#define PLUG_HAS_UI 0
-#define PLUG_WIDTH 1
-#define PLUG_HEIGHT 1
+#define PLUG_HAS_UI 1
+// 旧 GUI と同じ大きさ（背景画像 graphics/AUBackground.png の大きさ）
+#define PLUG_WIDTH 536
+#define PLUG_HEIGHT 406
 #define PLUG_FPS 60
 #define PLUG_SHARED_RESOURCES 0
 #define PLUG_HOST_RESIZE 0

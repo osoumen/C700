@@ -11,26 +11,7 @@
 
 #include "vstgui.h"
 
-typedef struct {
-	unsigned int	kind_sig;
-	unsigned int	kind;
-	char			title[256];
-	int				value;
-	int				minimum;
-	int				maximum;
-	unsigned int	sig;
-	int				id;
-	unsigned int	command;
-	int				x;
-	int				y;
-	int				w;
-	int				h;
-	char			fontname[256];
-	int				fontsize;
-	CHoriTxtAlign	fontalign;
-	int				style;
-	int				futureuse;
-} ControlInstances;
+#include "ControlInstances.h"
 
 int splitMenuItem( char *str, const char *delim, char *outlist[] );
 void getFileNameParentPath( const char *path, char *out, int maxLen );
