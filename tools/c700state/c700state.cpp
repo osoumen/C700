@@ -525,9 +525,16 @@ static int cmdAURoundtrip(const char *bundlePath, const char *in, const char *ou
     return 0;
 }
 
+// プラグインからホストへのパラメータ変更の通知の回数（環境変数 C700STATE_TRACE があれば終了時に表示する）。
+// 状態の復元中には通知しないことを確かめるため
+static int gAutomateCount = 0, gBeginEditCount = 0, gEndEditCount = 0;
+
 static VstIntPtr VSTCALLBACK hostCallback(AEffect *, VstInt32 opcode, VstInt32, VstIntPtr, void *, float)
 {
     switch (opcode) {
+        case audioMasterAutomate:      gAutomateCount++; return 0;
+        case audioMasterBeginEdit:     gBeginEditCount++; return 0;
+        case audioMasterEndEdit:       gEndEditCount++; return 0;
         case audioMasterVersion:       return 2400;
         case audioMasterGetSampleRate: return 44100;
         case audioMasterGetBlockSize:  return 512;
@@ -588,6 +595,8 @@ static int cmdVSTRoundtrip(const char *bundlePath, const char *in, const char *o
     if (!writeFile(out, o.data(), o.size())) die("cannot write %s", out);
 
     e->dispatcher(e, effClose, 0, 0, NULL, 0);
+    if (getenv("C700STATE_TRACE"))
+        fprintf(stderr, "host notifications: automate=%d beginEdit=%d endEdit=%d\n", gAutomateCount, gBeginEditCount, gEndEditCount);
     return 0;
 }
 

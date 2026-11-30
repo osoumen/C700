@@ -58,7 +58,10 @@ void C700Plugin::PropertyNotifyFunc(int propID, void* userData)
 {
 }
 
-// カーネル側でパラメータが変わったとき（プログラムの切り替えなど）に呼ばれる
+// カーネル側でパラメータが変わったときに呼ばれる。呼ばれるのは次の2か所だけで、どちらも GUI の操作か
+// 状態の復元から（オーディオスレッドからは呼ばれない）:
+//   - 編集中のプログラム（kAudioUnitCustomProperty_EditingProgram）の変更 → そのチャンネルの Program パラメータ
+//   - EQ のバンド（kAudioUnitCustomProperty_Band1〜5）の変更 → FIR 係数（kParam_fir0〜7）。復元中はカーネルが呼ばない
 void C700Plugin::ParameterSetFunc(int paramID, float value, void* userData)
 {
   C700Plugin* This = static_cast<C700Plugin*>(userData);
@@ -70,7 +73,20 @@ void C700Plugin::ParameterSetFunc(int paramID, float value, void* userData)
   // （例: editprog の復元で Program が変わる）
   This->GetParam(paramID)->Set(value);
   This->OnParamChange(paramID);
-  // TODO: ホストへの通知（オートメーション表示の更新）
+
+  // GUI（今後作る）に新しい値を知らせる
+  This->SendParameterValueFromAPI(paramID, This->GetParam(paramID)->Value(), false);
+
+  // ホストには、ユーザーがそのパラメータを操作したのと同じように知らせる
+  // （AU: パラメータ変更のイベント、VST2: audioMasterAutomate、VST3: beginEdit/performEdit/endEdit）。
+  // 状態の復元中は知らせない。復元のあとはホストが値を読み直すので不要で、オートメーションの記録にもなりうる。
+  if (This->mRestoringState == 0)
+  {
+    const double normalized = This->GetParam(paramID)->GetNormalized();
+    This->BeginInformHostOfParamChange(paramID);
+    This->InformHostOfParamChange(paramID, normalized);
+    This->EndInformHostOfParamChange(paramID);
+  }
 }
 
 void C700Plugin::ProcessBlock(sample** inputs, sample** outputs, int nFrames)

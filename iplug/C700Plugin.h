@@ -51,4 +51,13 @@ private:
   static void SetNormalizedParamFunc(int paramID, float value, void* userData);
 
   C700Kernel* mKernel = nullptr;
+
+  // 状態の復元中かどうか。復元中にカーネルが変えたパラメータはホストに通知しない（ParameterSetFunc）
+  int mRestoringState = 0;
+  struct RestoreScope
+  {
+    C700Plugin& mPlug;
+    explicit RestoreScope(C700Plugin& plug) : mPlug(plug) { mPlug.mRestoringState++; }
+    ~RestoreScope() { mPlug.mRestoringState--; }
+  };
 };

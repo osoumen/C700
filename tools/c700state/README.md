@@ -31,6 +31,7 @@ tools/c700state/statecheck.sh check tests/state-golden <C700.component> <C700.vs
 
 - 入力ディレクトリを省略すると `dist/macosx/Demo Song` を使う。後ろに複数のディレクトリを並べると、それらをまとめて対象にする。
 - プラグインの代わりに `-` を渡すと、その形式の round-trip を省略する。
+- `vst-roundtrip` は、環境変数 `C700STATE_TRACE` があると、プラグインからホストへのパラメータ変更の通知（`audioMasterAutomate` など）の回数を表示する。状態の復元中に通知していないことの確認に使う。
 - 基準データは、作成時点の `C700Properties.cpp` の表でデコードしている。表に項目を追加したら基準データを作り直す。
 
 ## Logic のプロジェクトから元のデータを取り出す

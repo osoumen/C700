@@ -56,6 +56,13 @@ Cubase などは、VST3 のクラス ID が VST2 版から決まる値のとき�
 - 置き換えのとき、ホストは VST2 の状態を fxb 形式（前に `'VstW'` ヘッダが付くことがある）で `setState` に渡す。`C700Plugin::setState`（`C700VST3.cpp`）でこれを判別し、中のチャンクを旧 VST2 版の形式として読む。それ以外は iPlug2 の処理に任せる。
 - fxb の予約領域（128 バイト）は、旧 C700 の fxb のように version 0 でも存在する。SDK の `tryVst2StateLoad` は version 0 のときこれを読み飛ばさないので、ここでは version 0 だけ両方の位置を試す。
 
+## カーネルが変えたパラメータの通知
+
+カーネルは、編集中のプログラムを変えたとき（そのチャンネルの Program パラメータ）と、EQ のバンドを変えたとき（FIR 係数 `kParam_fir0`〜`7`）に、自分でパラメータを書き換えて `ParameterSetFunc` を呼ぶ。どちらも GUI の操作か状態の復元から呼ばれ、オーディオスレッドからは呼ばれない。
+
+- GUI からの操作のときは、ユーザーがパラメータを操作したのと同じようにホストに知らせる（`Begin`/`Inform`/`EndInformHostOfParamChange`。AU はパラメータ変更のイベントで旧 AU 版と同じ。VST2 は旧版では知らせていなかった）。GUI にも `SendParameterValueFromAPI` で知らせる。
+- 状態の復元中（`RestoreScope`）は知らせない。復元のあとはホストが値を読み直すので不要で、オートメーションの記録にもなりうる。
+
 ## 確認
 
 `tools/c700state/statecheck.sh check` に `iplug/build/out/C700.component` と `C700.vst` を渡すと、旧版で作った基準データと比べられる（VST3 は未対応）。
@@ -64,6 +71,6 @@ Cubase などは、VST3 のクラス ID が VST2 版から決まる値のとき�
 
 - GUI
 - VST3: 各 DAW で MIDI のプログラムチェンジが届くか（Steinberg の validator と、SDK のホスト用クラスで作ったテストでは確認済み）、Cubase での VST2 からの自動置き換え（クラス ID と状態の読み込みは、SDK のホスト用クラスで作ったテストで確認済み）
-- パラメータが変わったときのホストへの通知（`C700Plugin::ParameterSetFunc` の TODO）
+- カーネルがパラメータを変えたときのホストへの通知は、GUI からの操作で実際に届くか未確認（GUI ができてから確認する）
 - 新しい形式で保存したデータは旧版では読めない
 - Windows ビルド

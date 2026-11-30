@@ -94,6 +94,7 @@ int C700Plugin::UnserializeState(const IByteChunk& chunk, int startPos)
     const int size = ReadIntLE(data + 8);
     if (version > kStateVersion || size < 0 || size > left - 12)
       return -1;
+    RestoreScope restoring(*this);
     mKernel->RestoreStateChunk(data + 12, size, false, SetRealParamFunc, this);
     return startPos + 12 + size;
   }
@@ -102,6 +103,7 @@ int C700Plugin::UnserializeState(const IByteChunk& chunk, int startPos)
   if (left <= 0)
     return -1;
   const bool isPreset = IsLegacyPresetChunk(data, left);
+  RestoreScope restoring(*this);
   mKernel->RestoreStateChunk(data, left, isPreset, SetNormalizedParamFunc, this);
   return chunk.Size();
 }
@@ -141,6 +143,8 @@ OSStatus C700Plugin::SetState(CFPropertyListRef pPropList)
       !getInt(CFSTR(kAUPresetManufacturerKey), &mfr) ||
       type != GetAUPluginType() || subtype != GetUniqueID() || mfr != GetMfrID())
     return kAudioUnitErr_InvalidPropertyValue;
+
+  RestoreScope restoring(*this);
 
   // "data" は AUBase::SaveState の形式（ビッグエンディアン）:
   //   { UInt32 scope, UInt32 element, UInt32 count, { UInt32 paramID, Float32 value } * count } の繰り返し
