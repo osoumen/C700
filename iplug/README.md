@@ -27,6 +27,7 @@ cmake --build iplug/build -j8
 
 - `C700Plugin.cpp/h`: パラメータ、MIDI、音声出力。旧 VST2 版（`C700VST.cpp`）と同じ割り当て。
 - `C700State.cpp`: 保存と復元。新しい形式と、旧 AU 版・旧 VST2 版の形式を読む。
+- `C700VST3.cpp`: VST3 での MIDI チャンネルごとのプログラムチェンジ（下記）。
 - `engine_prefix.h`、`compat/vstgui.h`: 旧ビルドのプレフィックスヘッダ（`vstgui.h` 経由）が補っていたマクロとヘッダの代わり。
 - 旧 AU 版と同じく、AU 版だけエンジンを `AU=1` でコンパイルする（旧 ClassInfo の辞書を読むため）。
 
@@ -38,6 +39,15 @@ cmake --build iplug/build -j8
 - AU: `data` の先頭が `'C7ST'` でなければ旧 AU 版の ClassInfo とみなし、`data` を AUBase のパラメータとして読み、`pgNNN` などのキーを `C700Kernel::RestoreStateFromDict` で読む（`C700Plugin::SetState`）。
 - VST2: チャンクの先頭が iPlug2 のヘッダ（`'pfft'`）でも `'C7ST'` でもなければ旧 VST2 版のチャンクとみなす。iPlug2 はヘッダの無いチャンクをバンクと単体プリセットで区別せずに渡すので、音色を1つだけ持ちパラメータを持たないものを fxp とみなす。
 
+## VST3 のプログラムチェンジ
+
+VST3 には MIDI のプログラムチェンジのイベントが無く、ホストはパラメータの変更として送ってくる。そのため VST3 版にだけ、MIDI チャンネルごとのプログラムチェンジ用パラメータ（"Program Change Ch1"〜"Ch16"、タグ 0x7000〜0x700F）を置く。
+
+- 各パラメータは、チャンネルごとのユニット（"MIDI Ch 1"〜"16"）に入れ、`kIsProgramChange` を付ける。ユニットには128個のプログラムリストを付け、名前はカーネルの音色名から返す。`getUnitByBus` でチャンネルとユニットを対応させる（Cubase などの方式）。
+- `IMidiMapping` で `kCtrlProgramChange` を問い合わせてくるホストにも、同じパラメータを返す。
+- 受け取った値は、旧 VST2 版で MIDI のプログラムチェンジを受けたときと同じく、`C700Kernel::HandleProgramChange` にサンプル位置付きで渡す。Program パラメータ（`kParam_program` など）は変えない。保存もしない。
+- iPlug2 はパラメータのキューの最後の値しか使わないので、`C700Plugin::process` で全ての値を先に読む。
+
 ## 確認
 
 `tools/c700state/statecheck.sh check` に `iplug/build/out/C700.component` と `C700.vst` を渡すと、旧版で作った基準データと比べられる（VST3 は未対応）。
@@ -45,7 +55,7 @@ cmake --build iplug/build -j8
 ## 未確認・未対応
 
 - GUI
-- VST3: DAW での動作、16チャンネルそれぞれのプログラムチェンジ（iPlug2 は MIDI のプログラムチェンジを VST3 のパラメータに割り当てない）、Cubase での VST2 からの自動置き換え（VST3 のクラス ID と、渡されるチャンクの形式）
+- VST3: 各 DAW で MIDI のプログラムチェンジが届くか（Steinberg の validator と、SDK のホスト用クラスで作ったテストでは確認済み）、Cubase での VST2 からの自動置き換え（VST3 のクラス ID と、渡されるチャンクの形式）
 - パラメータが変わったときのホストへの通知（`C700Plugin::ParameterSetFunc` の TODO）
 - 新しい形式で保存したデータは旧版では読めない
 - Windows ビルド

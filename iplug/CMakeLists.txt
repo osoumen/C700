@@ -59,6 +59,7 @@ set(C700_PLUGIN_SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/C700Plugin.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/C700Plugin.h
   ${CMAKE_CURRENT_SOURCE_DIR}/C700State.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/C700VST3.cpp
 )
 
 # 旧ビルドのプレフィックスヘッダの代わり（MAC マクロ、標準ヘッダ、CoreFoundation）
