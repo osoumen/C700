@@ -2517,7 +2517,7 @@ void QuartzSetLineDash (CGContextRef context, CLineStyle style, CCoord lineWidth
 	if (style == kLineOnOffDash)
 	{
 		CGFloat offset = 0;
-		CGFloat dotf[2] = { lineWidth, lineWidth };
+        CGFloat dotf[2] = { static_cast<CGFloat>(lineWidth), static_cast<CGFloat>(lineWidth) };
 		CGContextSetLineDash (context, offset, dotf, 2);
 	}
 }
@@ -7843,7 +7843,7 @@ void CBitmap::setTransparentColor (const CColor color)
 		{
 			if (CGImageGetBitsPerComponent((CGImageRef)cgImage) == 8)
 			{
-				CGFloat myMaskingColors[] = { color.red, color.red, color.green, color.green, color.blue, color.blue };
+                CGFloat myMaskingColors[] = { static_cast<CGFloat>(color.red), static_cast<CGFloat>(color.red), static_cast<CGFloat>(color.green), static_cast<CGFloat>(color.green), static_cast<CGFloat>(color.blue), static_cast<CGFloat>(color.blue) };
 				CGImageRef newImage = CGImageCreateWithMaskingColors ((CGImageRef)cgImage, myMaskingColors);
 				if (newImage)
 				{

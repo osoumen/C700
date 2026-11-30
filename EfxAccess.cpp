@@ -448,7 +448,7 @@ float EfxAccess::GetParameter( int parameterId )
 void EfxAccess::SetParameter( void *sender, int index, float value )
 {
 #if AU
-	AudioUnitParameter parameter = { mAU, index, kAudioUnitScope_Global, 0 };
+    AudioUnitParameter parameter = { mAU, static_cast<AudioUnitParameterID>(index), kAudioUnitScope_Global, 0 };
 	AUParameterSet(	mEventListener, sender, &parameter, value, 0);
 	//AUParameterListenerNotify( mEventListener, this, &parameter );
 #else

@@ -2134,7 +2134,7 @@ bool C700Kernel::RestorePGDataFromChunk( ChunkReader *chunk, int pgnum )
 }
 
 //-----------------------------------------------------------------------------
-ChunkReader *C700Kernel::CreateStateChunk( bool isPreset )
+ChunkReader *C700Kernel::CreateStateChunk( bool isPreset, bool realParamValues )
 {
 	int	editProg = GetPropertyValue(kAudioUnitCustomProperty_EditingProgram);
     
@@ -2154,7 +2154,7 @@ ChunkReader *C700Kernel::CreateStateChunk( bool isPreset )
         //パラメータの保存（VSTの正規化値）
 		for ( int i=0; i<kNumberOfParameters; i++ ) {
 			float	param;
-			param = ConvertToVSTValue(GetParameter(i), GetParameterMin(i), GetParameterMax(i));
+			param = realParamValues ? GetParameter(i) : ConvertToVSTValue(GetParameter(i), GetParameterMin(i), GetParameterMax(i));
 			saveChunk->addChunk(i, &param, sizeof(float));
 		}
         
@@ -2195,7 +2195,7 @@ ChunkReader *C700Kernel::CreateStateChunk( bool isPreset )
 
 //-----------------------------------------------------------------------------
 void C700Kernel::RestoreStateChunk( const void *data, int byteSize, bool isPreset,
-                                    void (*setNormalizedParam)(int paramID, float value, void *userData), void *userData )
+                                    void (*setParam)(int paramID, float value, void *userData), void *userData )
 {
 	ChunkReader		*saveChunk;
 	saveChunk = new ChunkReader( data, byteSize );
@@ -2213,7 +2213,7 @@ void C700Kernel::RestoreStateChunk( const void *data, int byteSize, bool isPrese
 			//パラメータ読み込み
 			float	param;
 			saveChunk->readData( &param, sizeof(float), &ckSize );
-			setNormalizedParam(ckType, param, userData);
+			setParam(ckType, param, userData);
 		}
 		else if ( ckType == CKID_PROGRAM_TOTAL ) {
             //保存されているプログラム数

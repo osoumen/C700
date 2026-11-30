@@ -167,7 +167,7 @@ HIDDEN NSRect nsRectFromCRect (const CRect& rect)
 //------------------------------------------------------------------------------------
 HIDDEN NSPoint nsPointFromCPoint (const CPoint& point)
 {
-	NSPoint p = { point.x, point.y };
+    NSPoint p = { static_cast<CGFloat>(point.x), static_cast<CGFloat>(point.y) };
 	return p;
 }
 

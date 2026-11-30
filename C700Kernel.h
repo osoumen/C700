@@ -102,11 +102,13 @@ public:
     bool            RestorePGDataFromChunk( ChunkReader *chunk, int pgnum );
 
     // VST版のチャンク形式（fxb/fxpと同じ）での保存と復元。ホストに依存しない
-    // パラメータは正規化値(0～1)で保存する。返したChunkReaderは呼び出し側でdeleteする
-    ChunkReader     *CreateStateChunk( bool isPreset );
-    // パラメータはsetNormalizedParamを通して設定する（ホスト側の通知などを行わせるため）
+    // パラメータは正規化値(0～1)で保存する。realParamValuesがtrueなら実際の値で保存する（新しい保存形式用）
+    // 返したChunkReaderは呼び出し側でdeleteする
+    ChunkReader     *CreateStateChunk( bool isPreset, bool realParamValues=false );
+    // パラメータはsetParamを通して設定する（ホスト側の通知などを行わせるため）
+    // 値は保存されていたまま（VST版の形式なら正規化値）渡す
     void            RestoreStateChunk( const void *data, int byteSize, bool isPreset,
-                                       void (*setNormalizedParam)(int paramID, float value, void *userData), void *userData );
+                                       void (*setParam)(int paramID, float value, void *userData), void *userData );
 	void			BeginRestorePGData() { mInRestoreParameters = true; }
 	void			EndRestorePGData() { mInRestoreParameters = false; }
     

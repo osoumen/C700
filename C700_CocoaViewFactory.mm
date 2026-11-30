@@ -143,7 +143,7 @@ AudioUnitParameterValue		inParameterValue
 	
 	//パラメータリスナーの登録
     for (int i = 0; i < kNumberOfParameters; ++i) {
-		AudioUnitParameter parameter = { mAU, i, kAudioUnitScope_Global, 0 };
+        AudioUnitParameter parameter = { mAU, static_cast<AudioUnitParameterID>(i), kAudioUnitScope_Global, 0 };
         NSAssert (	AUListenerAddParameter (mEventListener, editor, &parameter) == noErr,
 				  @"[CocoaView _addListeners] AUListenerAddParameter()");
     }
@@ -155,7 +155,7 @@ AudioUnitParameterValue		inParameterValue
 	
 	//プロパティリスナーの登録
 	for (int i=0; i<kNumberOfProperties; ++i) {
-		AudioUnitProperty property = { mAU, kAudioUnitCustomProperty_Begin+i, kAudioUnitScope_Global, 0 };
+        AudioUnitProperty property = { mAU, static_cast<AudioUnitPropertyID>(kAudioUnitCustomProperty_Begin+i), kAudioUnitScope_Global, 0 };
 		AudioUnitEvent	event;
 		event.mEventType = kAudioUnitEvent_PropertyChange;
 		event.mArgument.mProperty = property;
@@ -171,7 +171,7 @@ AudioUnitParameterValue		inParameterValue
 - (void)_removeListeners
 {
 	for (int i=0; i<kNumberOfProperties; ++i) {
-		AudioUnitProperty property = { mAU, i+kAudioUnitCustomProperty_Begin, kAudioUnitScope_Global, 0 };
+        AudioUnitProperty property = { mAU, static_cast<AudioUnitPropertyID>(i+kAudioUnitCustomProperty_Begin), kAudioUnitScope_Global, 0 };
 		AudioUnitEvent	event;
 		event.mEventType = kAudioUnitEvent_PropertyChange;
 		event.mArgument.mProperty = property;
@@ -179,7 +179,7 @@ AudioUnitParameterValue		inParameterValue
 				  @"[CocoaView _removeListeners] AUEventListenerRemoveEventType()");
     }
 	for (int i = 0; i < kNumberOfParameters; ++i) {
-		AudioUnitParameter parameter = { mAU, i, kAudioUnitScope_Global, 0 };
+        AudioUnitParameter parameter = { mAU, static_cast<AudioUnitParameterID>(i), kAudioUnitScope_Global, 0 };
         NSAssert (	AUListenerRemoveParameter(mEventListener, editor, &parameter) == noErr,
 				  @"[CocoaView _removeListeners] AUListenerRemoveParameter()");
     }
@@ -198,7 +198,7 @@ AudioUnitParameterValue		inParameterValue
 		editor->SetParameterInfo( i, tParam.ParamInfo().minValue, tParam.ParamInfo().maxValue, tParam.ParamInfo().defaultValue );
 		
         if ((i != kParam_program) && ((i < kParam_program_2) || (i > kParam_program_16))) {
-            AudioUnitParameter parameter = { mAU, i, kAudioUnitScope_Global, 0 };
+            AudioUnitParameter parameter = { mAU, static_cast<AudioUnitParameterID>(i), kAudioUnitScope_Global, 0 };
             // only has global parameters
             NSAssert (	AudioUnitGetParameter(mAU, parameter.mParameterID, kAudioUnitScope_Global, 0, &value) == noErr,
                       @"[CocoaView synchronizeUIWithParameterValues] (x.1)");

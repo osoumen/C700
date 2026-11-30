@@ -1,0 +1,8 @@
+[submodule "iplug/deps/iPlug2"]
+	path = iplug/deps/iPlug2
+	url = https://github.com/iPlug2/iPlug2.git
+	# iplug/setup.sh が Dependencies/IPlug に SDK へのリンクを作るので、未追跡ファイルは無視する
+	ignore = untracked
+[submodule "iplug/deps/vst3sdk"]
+	path = iplug/deps/vst3sdk
+	url = https://github.com/steinbergmedia/vst3sdk.git

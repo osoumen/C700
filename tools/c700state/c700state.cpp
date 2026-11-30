@@ -196,6 +196,35 @@ static std::string fmtCFValue(CFTypeRef v, const PropertyDescription &d)
     return "!type:" + cfTypeName(v);
 }
 
+struct FxFile {
+    bool isPreset = false;
+    bool realParams = false;   // 新しい形式（iPlug2 版）はパラメータを実際の値で持つ
+    const unsigned char *chunk = NULL;
+    size_t chunkSize = 0;
+};
+
+// iPlug2 版の新しい保存形式: int 'C7ST', int version, int size, 続けて size バイトの状態チャンク
+// （iplug/C700State.cpp）。VST2 ではこの前に iPlug2 のヘッダやプリセットの枠が付くので、位置は探して見つける。
+static const int32_t kNewStateMagic = 'C7ST';
+
+static bool findNewState(const unsigned char *p, size_t len, FxFile &fx, State &st)
+{
+    for (size_t pos = 0; pos + 12 <= len; pos++) {
+        if (le32(p + pos) != kNewStateMagic) continue;
+        int32_t ver = le32(p + pos + 4), size = le32(p + pos + 8);
+        if (size < 0 || pos + 12 + size > len) continue;
+        st.comments.push_back("c700.state version = " + fmtI(ver) + " offset = " + fmtI((long)pos));
+        fx.chunk = p + pos + 12;
+        fx.chunkSize = size;
+        fx.isPreset = false;
+        fx.realParams = true;
+        return true;
+    }
+    return false;
+}
+
+static void decodeVSTChunk(FxFile fx, State &st);
+
 static void decodeAUParams(CFDataRef data, State &st)
 {
     const unsigned char *p = CFDataGetBytePtr(data);
@@ -242,7 +271,13 @@ static void decodeAU(CFDictionaryRef dict, State &st)
         int pgnum;
         char tail;
         if (k == "data" && CFGetTypeID(v) == CFDataGetTypeID()) {
-            decodeAUParams((CFDataRef)v, st);
+            const unsigned char *dp = CFDataGetBytePtr((CFDataRef)v);
+            size_t dlen = CFDataGetLength((CFDataRef)v);
+            FxFile fx;
+            if (dlen >= 4 && le32(dp) == kNewStateMagic && findNewState(dp, dlen, fx, st))
+                decodeVSTChunk(fx, st);   // iPlug2 版: 音色も曲の設定も data の中にある
+            else
+                decodeAUParams((CFDataRef)v, st);
         }
         else if (k == "type" || k == "subtype" || k == "manufacturer") {
             int x = 0;
@@ -279,12 +314,6 @@ static CFPropertyListRef loadPlist(const Bytes &b)
 
 // ---------------------------------------------------------------------------
 // VST2 (fxb/fxp と C700 独自チャンク)
-
-struct FxFile {
-    bool isPreset = false;
-    const unsigned char *chunk = NULL;
-    size_t chunkSize = 0;
-};
 
 static FxFile parseFx(const Bytes &b, State *st)
 {
@@ -357,8 +386,15 @@ static void decodeVSTProg(int pgnum, const unsigned char *p, size_t len, State &
     if (pos != len) st.notes.push_back("pg" + fmtI(pgnum) + " trailing bytes=" + fmtI(long(len - pos)));
 }
 
-static void decodeVSTChunk(const FxFile &fx, State &st)
+static void decodeVSTChunk(FxFile fx, State &st)
 {
+    // 旧形式のチャンクの先頭はパラメータ0のチャンク（id=0）か音色のチャンク。それ以外なら新しい形式を探す
+    if (fx.chunkSize >= 4 && !fx.realParams) {
+        int32_t first = le32(fx.chunk);
+        if (first == kNewStateMagic || first == 'pfft') {
+            if (!findNewState(fx.chunk, fx.chunkSize, fx, st)) { st.notes.push_back("new-format header without C7ST state"); return; }
+        }
+    }
     const unsigned char *p = fx.chunk;
     size_t len = fx.chunkSize, pos = 0;
     // C700VST::setChunk と同じ終了条件（残りがヘッダより大きい間）
@@ -369,8 +405,8 @@ static void decodeVSTChunk(const FxFile &fx, State &st)
         const unsigned char *d = p + pos;
         if (type < kNumberOfParameters && !fx.isPreset) {
             if (size == 4) {
-                float norm; memcpy(&norm, d, 4);
-                float real = ConvertFromVSTValue(norm, C700Parameters::GetParameterMin(type), C700Parameters::GetParameterMax(type));
+                float v; memcpy(&v, d, 4);
+                float real = fx.realParams ? v : ConvertFromVSTValue(v, C700Parameters::GetParameterMin(type), C700Parameters::GetParameterMax(type));
                 st.params[type] = fmtF(real);
             }
             else st.notes.push_back("param " + fmtI(type) + " bad size " + fmtI(size));

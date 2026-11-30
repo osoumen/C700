@@ -1,0 +1,124 @@
+// C700 の iPlug2 版（GUI なしの試作）。
+// C700 のヘッダは iPlug2 のヘッダより先に読み込む（VST3 SDK が RELEASE マクロを定義し直すため。engine_prefix.h 参照）
+#include "C700Kernel.h"
+#include "C700Plugin.h"
+#include "IPlug_include_in_plug_src.h"
+
+#include <cstring>
+
+C700Plugin::C700Plugin(const InstanceInfo& info)
+: Plugin(info, MakeConfig(kNumberOfParameters, 1))
+{
+  // パラメータの番号・範囲・初期値は旧版と同じ（C700Parameters の表）。
+  // 正規化は旧 VST2 版と同じく線形（min + n * (max - min)）。
+  for (int i = 0; i < kNumberOfParameters; i++)
+  {
+    GetParam(i)->InitDouble(C700Kernel::GetParameterName(i),
+                            C700Kernel::GetParameterDefault(i),
+                            C700Kernel::GetParameterMin(i),
+                            C700Kernel::GetParameterMax(i),
+                            0.000001);
+  }
+
+  mKernel = new C700Kernel();
+  mKernel->SetParameterSetFunc(ParameterSetFunc, this);
+  // カーネルは通知先が未設定かを確かめずに呼ぶところがある（SetBRRData など）ので、必ず設定する
+  mKernel->SetPropertyNotifyFunc(PropertyNotifyFunc, this);
+
+  for (int i = 0; i < kNumberOfParameters; i++)
+    OnParamChange(i);
+
+#if !defined AU_API
+  // 旧 VST2 版はコンストラクタで内蔵の音色を読み込んでいた（旧 AU 版は読み込まない）
+  mKernel->SelectPreset(1);
+#endif
+}
+
+C700Plugin::~C700Plugin()
+{
+  delete mKernel;
+}
+
+void C700Plugin::OnReset()
+{
+  mKernel->SetSampleRate(GetSampleRate());
+  SetLatency(static_cast<int>(mKernel->GetProcessDelayTime() * GetSampleRate()));
+}
+
+void C700Plugin::OnParamChange(int paramIdx)
+{
+  mKernel->SetParameter(paramIdx, static_cast<float>(GetParam(paramIdx)->Value()));
+
+  if (paramIdx == kParam_alwaysDelayNote)
+    SetLatency(static_cast<int>(mKernel->GetProcessDelayTime() * GetSampleRate()));
+}
+
+// カーネル側でプロパティが変わったとき。GUI を作るときに UI への通知に使う
+void C700Plugin::PropertyNotifyFunc(int propID, void* userData)
+{
+}
+
+// カーネル側でパラメータが変わったとき（プログラムの切り替えなど）に呼ばれる
+void C700Plugin::ParameterSetFunc(int paramID, float value, void* userData)
+{
+  C700Plugin* This = static_cast<C700Plugin*>(userData);
+  if (paramID < 0 || paramID >= This->NParams())
+    return;
+
+  // 旧 VST2 版と同じく、カーネルにも設定し直す（setParameter を呼んでいた）。
+  // カーネルのパラメータの値がそのまま保存されるので、ここで揃えておかないと保存内容がずれる
+  // （例: editprog の復元で Program が変わる）
+  This->GetParam(paramID)->Set(value);
+  This->OnParamChange(paramID);
+  // TODO: ホストへの通知（オートメーション表示の更新）
+}
+
+void C700Plugin::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
+{
+  mKernel->SetTempo(GetTempo());
+  mKernel->SetCurrentSampleInTimeLine(GetPPQPos());
+  mKernel->SetIsPlaying(GetTransportIsRunning());
+
+  std::memset(outputs[0], 0, nFrames * sizeof(sample));
+  std::memset(outputs[1], 0, nFrames * sizeof(sample));
+  mKernel->Render(nFrames, outputs);
+}
+
+void C700Plugin::ProcessMidiMsg(const IMidiMsg& msg)
+{
+  // 旧 VST2 版の processEvents と同じ割り当て
+  const int ch = msg.Channel();
+  const int d1 = msg.mData1 & 0x7f;
+  const int d2 = msg.mData2 & 0x7f;
+  const int frame = msg.mOffset;
+
+  switch (msg.StatusMsg())
+  {
+    case IMidiMsg::kNoteOff:
+      mKernel->HandleNoteOff(ch, d1, d1 + ch * 256, frame);
+      break;
+    case IMidiMsg::kNoteOn:
+      if (d2 == 0)
+        mKernel->HandleNoteOff(ch, d1, d1 + ch * 256, frame);
+      else
+        mKernel->HandleNoteOn(ch, d1, d2, d1 + ch * 256, frame);
+      break;
+    case IMidiMsg::kControlChange:
+      switch (d1)
+      {
+        case 120: mKernel->HandleAllSoundOff(ch, frame); break;
+        case 121: mKernel->HandleResetAllControllers(ch, frame); break;
+        case 123: mKernel->HandleAllNotesOff(ch, frame); break;
+        default:  mKernel->HandleControlChange(ch, d1, d2, frame); break;
+      }
+      break;
+    case IMidiMsg::kProgramChange:
+      mKernel->HandleProgramChange(ch, d1, frame);
+      break;
+    case IMidiMsg::kPitchWheel:
+      mKernel->HandlePitchBend(ch, d1, d2, frame);
+      break;
+    default:
+      break;
+  }
+}
