@@ -42,6 +42,8 @@ public:
 #if defined AU_API
   // 旧 AU 版の ClassInfo（AUBase のパラメータ + pgNNN などのキー）を読むため
   OSStatus SetState(CFPropertyListRef pPropList) override;
+  // ClassInfo を書く。IPlugAU::GetState と同じ内容で、データだけ C700 の形式にする
+  OSStatus GetState(CFPropertyListRef* ppPropList) override;
 #endif
 
 private:

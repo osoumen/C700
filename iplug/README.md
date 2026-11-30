@@ -21,7 +21,15 @@ cmake --build iplug/build -j8
 
 成果物は `iplug/build/out/` に出る。iPlug2 の既定ではビルドのたびに `~/Library/Audio/Plug-Ins/` へコピーされ、インストール済みの C700 を上書きするので、`CMakeLists.txt` で無効にしてある。DAW で試すときだけ `-DIPLUG_DEPLOY_PLUGINS=ON` を付ける。
 
-`setup.sh` は、サブモジュール（`deps/iPlug2`、`deps/vst3sdk`）を取得し、iPlug2 が SDK を探す場所（`deps/iPlug2/Dependencies/IPlug/VST3_SDK`、`VST2_SDK`）に SDK へのリンクを作る。VST2 SDK はリポジトリ内の `vstsdk2.4` を使う。
+`setup.sh` は、サブモジュール（`deps/iPlug2`、`deps/vst3sdk`）を取得し、iPlug2 にパッチ（下記）を当て、iPlug2 が SDK を探す場所（`deps/iPlug2/Dependencies/IPlug/VST3_SDK`、`VST2_SDK`）に SDK へのリンクを作る。VST2 SDK はリポジトリ内の `vstsdk2.4` を使う。
+
+## iPlug2 へのパッチ
+
+`patches/iPlug2-*.patch` を `setup.sh` が iPlug2 に当てる（当て済みなら何もしない）。サブモジュールが記録するのは iPlug2 のコミットだけで、パッチを当てた作業ツリーの変更は `.gitmodules` の `ignore = dirty` で無視する。iPlug2 を更新するときは、パッチが当たるか確かめる。
+
+- `iPlug2-au-user-preset-name.patch`: AU で、ホストがユーザープリセット（`kAudioUnitProperty_PresentPreset` の番号が負）として設定した名前と、ClassInfo の `name` を保ち、`PresentPreset` と ClassInfo で返す（AUBase と同じ動き）。iPlug2 の元の実装は名前を捨てていて、`auval` が "Preset name is not retained in retrieved class data" と警告していた。`C700Plugin::GetState` / `SetState` は、これが追加する `HasAUUserPreset` / `GetAUUserPresetName` / `SetAUUserPresetName` を使う。iPlug2 本家にプルリクエストするかは未定。
+
+パッチを作り直すときは、`deps/iPlug2` で変更してから `git -C iplug/deps/iPlug2 diff > iplug/patches/<名前>.patch`。
 
 ## ファイル
 

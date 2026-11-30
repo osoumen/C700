@@ -116,6 +116,17 @@ OSStatus C700Plugin::SetState(CFPropertyListRef pPropList)
     return kAudioUnitErr_InvalidPropertyValue;
 
   CFDictionaryRef dict = static_cast<CFDictionaryRef>(pPropList);
+
+  // プリセット名を、ホストのユーザープリセットの名前として覚えておく（AUBase と同じ）。
+  // GetState と kAudioUnitProperty_PresentPreset で返す（iplug/patches の IPlugAU の変更）
+  CFStringRef cfname = static_cast<CFStringRef>(CFDictionaryGetValue(dict, CFSTR(kAUPresetNameKey)));
+  if (cfname && CFGetTypeID(cfname) == CFStringGetTypeID())
+  {
+    char name[256];
+    if (CFStringGetCString(cfname, name, sizeof(name), kCFStringEncodingUTF8))
+      SetAUUserPresetName(name);
+  }
+
   CFDataRef cfdata = static_cast<CFDataRef>(CFDictionaryGetValue(dict, CFSTR(kAUPresetDataKey)));
   if (!cfdata || CFGetTypeID(cfdata) != CFDataGetTypeID())
     return kAudioUnitErr_InvalidPropertyValue;
@@ -171,6 +182,40 @@ OSStatus C700Plugin::SetState(CFPropertyListRef pPropList)
   mKernel->RestoreStateFromDict(dict);
 
   OnRestoreState();
+  return noErr;
+}
+
+// IPlugAU::GetState と同じ内容（IPlugAU::GetState は private で呼べない）。
+// "name" はホストが設定したユーザープリセットの名前。無ければ、旧 AU 版が常に書いていた "C700"
+OSStatus C700Plugin::GetState(CFPropertyListRef* ppPropList)
+{
+  CFMutableDictionaryRef dict = CFDictionaryCreateMutable(0, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+  auto putInt = [dict](CFStringRef key, int value) {
+    CFNumberRef n = CFNumberCreate(0, kCFNumberSInt32Type, &value);
+    CFDictionarySetValue(dict, key, n);
+    CFRelease(n);
+  };
+  putInt(CFSTR(kAUPresetVersionKey), GetPluginVersion(false));
+  putInt(CFSTR(kAUPresetTypeKey), GetAUPluginType());
+  putInt(CFSTR(kAUPresetSubtypeKey), GetUniqueID());
+  putInt(CFSTR(kAUPresetManufacturerKey), GetMfrID());
+
+  CFStringRef name = CFStringCreateWithCString(0, HasAUUserPreset() ? GetAUUserPresetName() : "C700", kCFStringEncodingUTF8);
+  if (name)
+  {
+    CFDictionarySetValue(dict, CFSTR(kAUPresetNameKey), name);
+    CFRelease(name);
+  }
+
+  IByteChunk chunk;
+  if (SerializeState(chunk))
+  {
+    CFDataRef data = CFDataCreate(0, chunk.GetData(), chunk.Size());
+    CFDictionarySetValue(dict, CFSTR(kAUPresetDataKey), data);
+    CFRelease(data);
+  }
+
+  *ppPropList = dict;
   return noErr;
 }
 #endif
