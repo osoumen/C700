@@ -57,6 +57,7 @@ public:
 	
 	static void		PropertyNotifyFunc(int propID, void* userData);
 	static void		ParameterSetFunc(int paramID, float value, void* userData);
+	static void		setNormalizedParamFunc(int paramID, float value, void* userData);
 private:
 	float		expandParam( int index, float value );
 	float		shrinkParam( int index, float value );

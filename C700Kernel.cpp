@@ -1947,8 +1947,78 @@ void C700Kernel::RestorePGDataDic(CFPropertyListRef data, int pgnum)
 	GetDriver()->RefreshKeyMap();
 }
 
-#else
-// VST
+//-----------------------------------------------------------------------------
+void C700Kernel::SaveStateToDict(CFMutableDictionaryRef dict)
+{
+    CFDictionaryRef	pgdata;
+    CFStringRef pgnum;
+    
+    SetPropertyToDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingChannel]);
+    SetPropertyToDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingProgram]);
+    
+    for (int i=0; i<128; i++) {
+        const BRRData		*brr = GetBRRData(i);
+        if (brr->data) {
+            CreatePGDataDic(&pgdata, i);
+            pgnum = CFStringCreateWithFormat(NULL,NULL,CFSTR("pg%03d"),i);
+            CFDictionarySetValue(dict, pgnum, pgdata);
+            CFRelease(pgdata);
+            CFRelease(pgnum);
+        }
+    }
+    
+    // saveToSongの設定を保存
+    auto it = mPropertyParams.begin();
+    while (it != mPropertyParams.end()) {
+        if (it->second.saveToSong) {
+            if (it->first == kAudioUnitCustomProperty_EditingChannel ||
+                it->first == kAudioUnitCustomProperty_EditingProgram) {
+                it++;
+                continue;
+            }
+            SetPropertyToDict(dict, it->second);
+        }
+        it++;
+    }
+}
+
+//-----------------------------------------------------------------------------
+void C700Kernel::RestoreStateFromDict(CFDictionaryRef dict)
+{
+    BeginRestorePGData();
+    //プログラムの復元
+    CFStringRef pgnum;
+    CFDictionaryRef	pgdata;
+    for (int i=0; i<128; i++) {
+        pgnum = CFStringCreateWithFormat(NULL,NULL,CFSTR("pg%03d"),i);
+        if (CFDictionaryContainsKey(dict, pgnum)) {
+            pgdata = reinterpret_cast<CFDictionaryRef>(CFDictionaryGetValue(dict, pgnum));
+            RestorePGDataDic(pgdata, i);
+        }
+        CFRelease(pgnum);
+    }
+    
+    // saveToSongのプロパティを復元
+    auto it = mPropertyParams.begin();
+    while (it != mPropertyParams.end()) {
+        if (it->second.saveToSong) {
+            if (it->first == kAudioUnitCustomProperty_EditingChannel ||
+                it->first == kAudioUnitCustomProperty_EditingProgram) {
+                it++;
+                continue;
+            }
+            RestorePropertyFromDict(dict, it->second);
+        }
+        it++;
+    }
+    // EditChanの方が後に設定されてしまうとうまく復元されない
+    RestorePropertyFromDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingChannel]);
+    RestorePropertyFromDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingProgram]);
+    EndRestorePGData();
+}
+
+#endif
+// AU版以外でも使う（VST版の保存形式）
 
 //-----------------------------------------------------------------------------
 bool C700Kernel::SetPGDataToChunk(ChunkReader *chunk, int pgnum)
@@ -2063,4 +2133,128 @@ bool C700Kernel::RestorePGDataFromChunk( ChunkReader *chunk, int pgnum )
 	return true;
 }
 
-#endif
+//-----------------------------------------------------------------------------
+ChunkReader *C700Kernel::CreateStateChunk( bool isPreset )
+{
+	int	editProg = GetPropertyValue(kAudioUnitCustomProperty_EditingProgram);
+    
+	ChunkReader		*saveChunk;
+	saveChunk = new ChunkReader(1024*32);    // 自動的に拡張されるので適当な値
+    saveChunk->SetAllowExtend(true);
+    
+	if ( isPreset ) {
+		if ( GetVP()[editProg].hasBrrData() ) {
+			ChunkReader		*pg = new ChunkReader( GetPGChunkSize(editProg) );
+            SetPGDataToChunk(pg, editProg);
+			saveChunk->addChunk(CKID_PROGRAM_DATA+editProg, pg->GetDataPtr(), pg->GetDataUsed());
+			delete pg;
+		}
+	}
+	else {
+        //パラメータの保存（VSTの正規化値）
+		for ( int i=0; i<kNumberOfParameters; i++ ) {
+			float	param;
+			param = ConvertToVSTValue(GetParameter(i), GetParameterMin(i), GetParameterMax(i));
+			saveChunk->addChunk(i, &param, sizeof(float));
+		}
+        
+		SetPropertyToChunk(saveChunk, mPropertyParams[kAudioUnitCustomProperty_EditingChannel]);
+		SetPropertyToChunk(saveChunk, mPropertyParams[kAudioUnitCustomProperty_EditingProgram]);
+        
+        // saveToSongの設定を保存
+        auto it = mPropertyParams.begin();
+        while (it != mPropertyParams.end()) {
+            if (it->second.saveToSong) {
+				if (it->first == kAudioUnitCustomProperty_EditingChannel ||
+					it->first == kAudioUnitCustomProperty_EditingProgram) {
+					it++;
+					continue;
+				}
+                SetPropertyToChunk(saveChunk, it->second);
+            }
+            it++;
+        }
+        
+        // 個別プログラムの保存
+        int		totalProgs = 0;
+		for ( int i=0; i<128; i++ ) {
+			if ( GetVP()[i].hasBrrData() ) {
+				ChunkReader		*pg = new ChunkReader( GetPGChunkSize(i) );
+                SetPGDataToChunk(pg, i);
+				saveChunk->addChunk(CKID_PROGRAM_DATA+i, pg->GetDataPtr(), pg->GetDataUsed());
+				delete pg;
+                totalProgs++;
+			}
+		}
+        // VST版にだけある、総プログラム数
+		saveChunk->addChunk(CKID_PROGRAM_TOTAL, &totalProgs, sizeof(int));
+	}
+	
+	return saveChunk;
+}
+
+//-----------------------------------------------------------------------------
+void C700Kernel::RestoreStateChunk( const void *data, int byteSize, bool isPreset,
+                                    void (*setNormalizedParam)(int paramID, float value, void *userData), void *userData )
+{
+	ChunkReader		*saveChunk;
+	saveChunk = new ChunkReader( data, byteSize );
+	int			totalProgs;
+	int	editProg = 0;
+	int editChannel = 0;
+	
+	BeginRestorePGData();
+	while ( byteSize - saveChunk->GetDataPos() > (int)sizeof( ChunkReader::MyChunkHead ) ) {
+		int		ckType;
+		long	ckSize;
+		saveChunk->readChunkHead(&ckType, &ckSize);
+		
+		if ( ckType < kNumberOfParameters && isPreset == false ) {
+			//パラメータ読み込み
+			float	param;
+			saveChunk->readData( &param, sizeof(float), &ckSize );
+			setNormalizedParam(ckType, param, userData);
+		}
+		else if ( ckType == CKID_PROGRAM_TOTAL ) {
+            //保存されているプログラム数
+			saveChunk->readData( &totalProgs, sizeof(int), &ckSize );
+		}
+		else if ( ckType >= CKID_PROGRAM_DATA && ckType < (CKID_PROGRAM_DATA+128) ) {
+			//CKID_PROGRAM_DATA+pgnumのチャンクに入れ子でプログラムデータが入っている
+			int pgnum = ckType - CKID_PROGRAM_DATA;
+			ChunkReader	*pg = new ChunkReader( saveChunk->GetDataPtr()+saveChunk->GetDataPos(), ckSize );
+			if ( isPreset ) {
+                int	editProg = GetPropertyValue(kAudioUnitCustomProperty_EditingProgram);
+                RestorePGDataFromChunk(pg, editProg);
+			}
+			else {
+                RestorePGDataFromChunk(pg, pgnum);
+			}
+			delete pg;
+			saveChunk->AdvDataPos(ckSize);
+		}
+		else {
+            // saveToSongのプロパティを復元
+            auto it = mPropertyParams.find(ckType);
+            if (it == mPropertyParams.end() || it->second.saveToSong == false) {
+                // 不明チャンクの場合は飛ばす
+                saveChunk->AdvDataPos(ckSize);
+            }
+			else if (it->first == kAudioUnitCustomProperty_EditingChannel) {
+				saveChunk->readData(&editChannel, ckSize);
+			}
+			else if (it->first == kAudioUnitCustomProperty_EditingProgram) {
+				saveChunk->readData(&editProg, ckSize);
+			}
+            else if (RestorePropertyFromData(saveChunk, ckSize, it->second) == false) {
+                // RestorePropertyFromDataで読み込まれなかったら読み飛ばす
+                saveChunk->AdvDataPos(ckSize);
+            }
+		}
+	}
+	SetPropertyValue(kAudioUnitCustomProperty_EditingChannel, editChannel);
+	SetPropertyValue(kAudioUnitCustomProperty_EditingProgram, editProg);
+	EndRestorePGData();
+	
+	delete saveChunk;
+}

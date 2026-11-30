@@ -552,37 +552,8 @@ ComponentResult	C700::SaveState(CFPropertyListRef *outData)
 	result = MusicDeviceBase::SaveState(outData);
 	CFMutableDictionaryRef	dict=(CFMutableDictionaryRef)*outData;
 	if (result == noErr) {
-		CFDictionaryRef	pgdata;
-		CFStringRef pgnum,pgname;
-		
-		
-        mEfx->SetPropertyToDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingChannel]);
-        mEfx->SetPropertyToDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingProgram]);
-
-        for (int i=0; i<128; i++) {
-			const BRRData		*brr = mEfx->GetBRRData(i);
-			if (brr->data) {
-				mEfx->CreatePGDataDic(&pgdata, i);
-				pgnum = CFStringCreateWithFormat(NULL,NULL,CFSTR("pg%03d"),i);
-				CFDictionarySetValue(dict, pgnum, pgdata);
-				CFRelease(pgdata);
-				CFRelease(pgnum);
-			}
-		}
-		
-        // saveToSongの設定を保存
-        auto it = mPropertyParams.begin();
-        while (it != mPropertyParams.end()) {
-            if (it->second.saveToSong) {
-                if (it->first == kAudioUnitCustomProperty_EditingChannel ||
-                    it->first == kAudioUnitCustomProperty_EditingProgram) {
-                    it++;
-                    continue;
-                }
-                mEfx->SetPropertyToDict(dict, it->second);
-            }
-            it++;
-        }
+		CFStringRef pgname;
+		mEfx->SaveStateToDict(dict);
 		
 		pgname = CFStringCreateCopy(NULL,CFSTR("C700"));
 		CFDictionarySetValue(dict, CFSTR(kAUPresetNameKey), pgname);
@@ -603,36 +574,7 @@ ComponentResult	C700::RestoreState(CFPropertyListRef plist)
     }
 	CFDictionaryRef dict = static_cast<CFDictionaryRef>(plist);
 	if (result == noErr) {
-		mEfx->BeginRestorePGData();
-		//プログラムの復元
-		CFStringRef pgnum;
-		CFDictionaryRef	pgdata;
-		for (int i=0; i<128; i++) {
-			pgnum = CFStringCreateWithFormat(NULL,NULL,CFSTR("pg%03d"),i);
-			if (CFDictionaryContainsKey(dict, pgnum)) {
-				pgdata = reinterpret_cast<CFDictionaryRef>(CFDictionaryGetValue(dict, pgnum));
-				mEfx->RestorePGDataDic(pgdata, i);
-			}
-			CFRelease(pgnum);
-		}
-		
-        // saveToSongのプロパティを復元
-        auto it = mPropertyParams.begin();
-        while (it != mPropertyParams.end()) {
-            if (it->second.saveToSong) {
-                if (it->first == kAudioUnitCustomProperty_EditingChannel ||
-                    it->first == kAudioUnitCustomProperty_EditingProgram) {
-                    it++;
-                    continue;
-                }
-                mEfx->RestorePropertyFromDict(dict, it->second);
-            }
-            it++;
-        }
-        // EditChanの方が後に設定されてしまうとうまく復元されない
-        mEfx->RestorePropertyFromDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingChannel]);
-        mEfx->RestorePropertyFromDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingProgram]);
-		mEfx->EndRestorePGData();
+		mEfx->RestoreStateFromDict(dict);
 	}
 	return result;
 }

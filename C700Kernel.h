@@ -92,11 +92,21 @@ public:
     int             CreatePGDataDic(CFDictionaryRef *data, int pgnum);
     bool            RestorePropertyFromDict(CFDictionaryRef dict, const PropertyDescription &prop);
     void            RestorePGDataDic(CFPropertyListRef data, int pgnum);
-#else
+
+    // AU版の保存と復元。パラメータ（"data"キー）はAUBaseが扱うので、ここでは音色と曲ごとの設定だけを扱う
+    void            SaveStateToDict(CFMutableDictionaryRef dict);
+    void            RestoreStateFromDict(CFDictionaryRef dict);
+#endif
     bool            SetPGDataToChunk(ChunkReader *chunk, int pgnum);
     int             GetPGChunkSize( int pgnum );
     bool            RestorePGDataFromChunk( ChunkReader *chunk, int pgnum );
-#endif
+
+    // VST版のチャンク形式（fxb/fxpと同じ）での保存と復元。ホストに依存しない
+    // パラメータは正規化値(0～1)で保存する。返したChunkReaderは呼び出し側でdeleteする
+    ChunkReader     *CreateStateChunk( bool isPreset );
+    // パラメータはsetNormalizedParamを通して設定する（ホスト側の通知などを行わせるため）
+    void            RestoreStateChunk( const void *data, int byteSize, bool isPreset,
+                                       void (*setNormalizedParam)(int paramID, float value, void *userData), void *userData );
 	void			BeginRestorePGData() { mInRestoreParameters = true; }
 	void			EndRestorePGData() { mInRestoreParameters = false; }
     

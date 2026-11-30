@@ -297,98 +297,13 @@ VstInt32 C700VST::canDo(char* text)
 //-----------------------------------------------------------------------------------------
 VstInt32 C700VST::getChunk(void** data, bool isPreset)
 {
-	int	editProg = mEfx->GetPropertyValue(kAudioUnitCustomProperty_EditingProgram);
-
 	if ( mSaveChunk ) {
 		delete mSaveChunk;
 	}
-
-#if 0
-	int		totalSize = 0;
+	mSaveChunk = mEfx->CreateStateChunk(isPreset);
+	*data = (void*)mSaveChunk->GetDataPtr();
 	
-    // 総容量を計算
-	if ( isPreset ) {
-		totalSize = mEfx->GetPGChunkSize(editProg) + sizeof(ChunkReader::MyChunkHead);
-	}
-	else {
-		for ( int i=0; i<128; i++ ) {
-			int size = mEfx->GetPGChunkSize(i);
-			if ( size > 0 ) {
-				totalSize += size + sizeof(ChunkReader::MyChunkHead);
-			}
-		}
-		totalSize += (sizeof(ChunkReader::MyChunkHead) + sizeof(int))*3;	//プログラム定義数
-		//パラメータ設定値のサイズの追加
-		totalSize += (sizeof(ChunkReader::MyChunkHead) + sizeof(float)) * kNumberOfParameters;
-	}
-	
-#if TESTING
-	printf("getChunk totalSize=%d\n",totalSize);
-#endif
-#endif
-    
-	ChunkReader		*saveChunk;
-	saveChunk = new ChunkReader(1024*32);    // 自動的に拡張されるので適当な値
-    saveChunk->SetAllowExtend(true);
-    
-	if ( isPreset ) {
-		if ( mEfx->GetVP()[editProg].hasBrrData() ) {
-			ChunkReader		*pg = new ChunkReader( mEfx->GetPGChunkSize(editProg) );
-            mEfx->SetPGDataToChunk(pg, editProg);
-			saveChunk->addChunk(CKID_PROGRAM_DATA+editProg, pg->GetDataPtr(), pg->GetDataUsed());
-			delete pg;
-		}
-	}
-	else {
-        //パラメータの保存
-		for ( int i=0; i<kNumberOfParameters; i++ ) {
-			float	param;
-			param = getParameter(i);
-			saveChunk->addChunk(i, &param, sizeof(float));
-		}
-        
-		mEfx->SetPropertyToChunk(saveChunk, mPropertyParams[kAudioUnitCustomProperty_EditingChannel]);
-		mEfx->SetPropertyToChunk(saveChunk, mPropertyParams[kAudioUnitCustomProperty_EditingProgram]);
-
-        // saveToSongの設定を保存
-        auto it = mPropertyParams.begin();
-        while (it != mPropertyParams.end()) {
-            if (it->second.saveToSong) {
-				if (it->first == kAudioUnitCustomProperty_EditingChannel ||
-					it->first == kAudioUnitCustomProperty_EditingProgram) {
-					it++;
-					continue;
-				}
-                mEfx->SetPropertyToChunk(saveChunk, it->second);
-            }
-            it++;
-        }
-
-        // 個別プログラムの保存
-        int		totalProgs = 0;
-		for ( int i=0; i<128; i++ ) {
-			if ( mEfx->GetVP()[i].hasBrrData() ) {
-				ChunkReader		*pg = new ChunkReader( mEfx->GetPGChunkSize(i) );
-                mEfx->SetPGDataToChunk(pg, i);
-				saveChunk->addChunk(CKID_PROGRAM_DATA+i, pg->GetDataPtr(), pg->GetDataUsed());
-				delete pg;
-                totalProgs++;
-			}
-		}
-        // VST版にだけある、総プログラム数
-		saveChunk->addChunk(CKID_PROGRAM_TOTAL, &totalProgs, sizeof(int));
-#if TESTING
-        printf("getChunk totalProgs=%d\n",totalProgs);
-#endif
-	}
-	
-#if TESTING
-	printf("getChunk saveChunk->GetDataUsed()=%d\n",saveChunk->GetDataUsed());
-#endif
-	mSaveChunk = saveChunk;
-	*data = (void*)saveChunk->GetDataPtr();
-	
-	return saveChunk->GetDataUsed();
+	return mSaveChunk->GetDataUsed();
 }
 
 //-----------------------------------------------------------------------------------------
@@ -397,71 +312,15 @@ VstInt32 C700VST::setChunk(void* data, VstInt32 byteSize, bool isPreset)
 #if TESTING
 	printf("setChunk byteSize=%d\n",byteSize);
 #endif
-	ChunkReader		*saveChunk;
-	saveChunk = new ChunkReader( data, byteSize );
-	int			totalProgs;
-	int	editProg = 0;
-	int editChannel = 0;
-	
-	mEfx->BeginRestorePGData();
-	while ( byteSize - saveChunk->GetDataPos() > (int)sizeof( ChunkReader::MyChunkHead ) ) {
-		int		ckType;
-		long	ckSize;
-		saveChunk->readChunkHead(&ckType, &ckSize);
-		
-		if ( ckType < kNumberOfParameters && isPreset == false ) {
-			//パラメータ読み込み
-			float	param;
-			saveChunk->readData( &param, sizeof(float), &ckSize );
-			setParameter(ckType, param);
-		}
-		else if ( ckType == CKID_PROGRAM_TOTAL ) {
-            //保存されているプログラム数            
-			saveChunk->readData( &totalProgs, sizeof(int), &ckSize );
-		}
-		else if ( ckType >= CKID_PROGRAM_DATA && ckType < (CKID_PROGRAM_DATA+128) ) {
-			//CKID_PROGRAM_DATA+pgnumのチャンクに入れ子でプログラムデータが入っている
-			int pgnum = ckType - CKID_PROGRAM_DATA;
-			ChunkReader	*pg = new ChunkReader( saveChunk->GetDataPtr()+saveChunk->GetDataPos(), ckSize );
-			if ( isPreset ) {
-                int	editProg = mEfx->GetPropertyValue(kAudioUnitCustomProperty_EditingProgram);
-                mEfx->RestorePGDataFromChunk(pg, editProg);
-			}
-			else {
-                mEfx->RestorePGDataFromChunk(pg, pgnum);
-			}
-			delete pg;
-			saveChunk->AdvDataPos(ckSize);
-		}
-		else {
-            // saveToSongのプロパティを復元
-            auto it = mPropertyParams.find(ckType);
-            if (it == mPropertyParams.end() || it->second.saveToSong == false) {
-                // 不明チャンクの場合は飛ばす
-                saveChunk->AdvDataPos(ckSize);
-            }
-			else if (it->first == kAudioUnitCustomProperty_EditingChannel) {
-				saveChunk->readData(&editChannel, ckSize);
-			}
-			else if (it->first == kAudioUnitCustomProperty_EditingProgram) {
-				saveChunk->readData(&editProg, ckSize);
-			}
-            else if (mEfx->RestorePropertyFromData(saveChunk, ckSize, it->second) == false) {
-                // RestorePropertyFromDataで読み込まれなかったら読み飛ばす
-                saveChunk->AdvDataPos(ckSize);
-            }
-		}
-	}
-	mEfx->SetPropertyValue(kAudioUnitCustomProperty_EditingChannel, editChannel);
-	mEfx->SetPropertyValue(kAudioUnitCustomProperty_EditingProgram, editProg);
-	mEfx->EndRestorePGData();
-#if TESTING
-	printf("setChunk saveChunk->GetDataPos()=%d\n",saveChunk->GetDataPos());
-#endif	
-	
-	delete saveChunk;
-	
+	mEfx->RestoreStateChunk(data, byteSize, isPreset, setNormalizedParamFunc, this);
 	return 0;
+}
+
+//-----------------------------------------------------------------------------------------
+void C700VST::setNormalizedParamFunc(int paramID, float value, void* userData)
+{
+	C700VST *This = reinterpret_cast<C700VST*>(userData);
+	This->setParameter(paramID, value);
 }
 
 //-----------------------------------------------------------------------------------------
