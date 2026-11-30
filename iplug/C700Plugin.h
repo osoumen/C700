@@ -26,6 +26,8 @@ public:
 #if defined VST3_API
   // MIDI チャンネルごとのプログラムチェンジ（C700VST3.cpp）
   Steinberg::tresult PLUGIN_API initialize(Steinberg::FUnknown* context) override;
+  // VST2 版から置き換えられたときに渡される VST2 の状態（fxb 形式）を読むため
+  Steinberg::tresult PLUGIN_API setState(Steinberg::IBStream* state) override;
   Steinberg::tresult PLUGIN_API process(Steinberg::Vst::ProcessData& data) override;
   Steinberg::tresult PLUGIN_API getMidiControllerAssignment(Steinberg::int32 busIndex, Steinberg::int16 channel,
                                                             Steinberg::Vst::CtrlNumber midiCCNumber, Steinberg::Vst::ParamID& tag) override;

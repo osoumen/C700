@@ -22,7 +22,10 @@
 #include "public.sdk/source/vst/vstparameters.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 
+#include "pluginterfaces/base/ibstream.h"
+
 #include <cmath>
+#include <vector>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -128,6 +131,116 @@ tresult PLUGIN_API C700Plugin::initialize(FUnknown* context)
   }
 
   return kResultOk;
+}
+
+// ---------------------------------------------------------------------------
+// VST2 版からの置き換え
+//
+// Cubase などは、VST2 版で保存したプロジェクトを VST3 版で開くとき、VST2 の状態を fxb 形式で setState に渡す
+// （public.sdk/source/vst/utility/vst2persistence.cpp の tryVst2StateLoad と同じ形式）:
+//   [省略可] 'VstW', int size, int version, int bypass        （ビッグエンディアン）
+//   'CcnK', int size, 'FBCh', int version, int fxID, int fxVersion, int numPrograms,
+//   予約 128 バイト（version 2 では先頭が currentProgram）, int chunkSize, chunk
+// VST2 の仕様では予約の 128 バイトは常にあり、旧 C700 の fxb（version 0）にもある。
+// SDK の tryVst2StateLoad は version 0 のときこれを読み飛ばさないので、version 0 だけは両方を試す。
+// chunk は旧 VST2 版の getChunk の中身そのもの。fxp（'FPCh'）も同じ形で読む。
+namespace
+{
+  uint32_t ReadBE32(const uint8_t* p)
+  {
+    return (uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 8) | uint32_t(p[3]);
+  }
+
+  struct Vst2State
+  {
+    const uint8_t* chunk = nullptr;
+    int chunkSize = 0;
+    bool isPreset = false;
+    bool bypass = false;
+  };
+
+  bool ParseVst2State(const std::vector<uint8_t>& b, Vst2State& out)
+  {
+    size_t pos = 0;
+    auto need = [&](size_t n) { return pos + n <= b.size(); };
+    if (!need(4))
+      return false;
+    if (ReadBE32(&b[pos]) == 'VstW')
+    {
+      if (!need(16))
+        return false;
+      out.bypass = ReadBE32(&b[pos + 12]) != 0;
+      pos += 16;
+    }
+    if (!need(12) || ReadBE32(&b[pos]) != 'CcnK')
+      return false;
+    const uint32_t fxMagic = ReadBE32(&b[pos + 8]);
+    size_t sizePos;
+    if (fxMagic == 'FBCh')
+    {
+      // CcnK, size, FBCh, version, fxID, fxVersion, numPrograms, 予約 128 バイト
+      if (!need(28))
+        return false;
+      const uint32_t version = ReadBE32(&b[pos + 12]);
+      sizePos = pos + 156;
+      auto validAt = [&](size_t sp) {
+        if (sp + 4 > b.size()) return false;
+        const uint32_t n = ReadBE32(&b[sp]);
+        return n > 0 && sp + 4 + n <= b.size();
+      };
+      if (version == 0 && !validAt(sizePos) && validAt(pos + 28))
+        sizePos = pos + 28;
+    }
+    else if (fxMagic == 'FPCh')
+    {
+      // CcnK, size, FPCh, version, fxID, fxVersion, numParams, name[28]
+      sizePos = pos + 56;
+      out.isPreset = true;
+    }
+    else
+      return false;
+    if (sizePos + 4 > b.size())
+      return false;
+    const uint32_t fxID = ReadBE32(&b[pos + 16]);
+    if (fxID != static_cast<uint32_t>(PLUG_UNIQUE_ID))
+      return false;
+    const uint32_t chunkSize = ReadBE32(&b[sizePos]);
+    if (chunkSize == 0 || sizePos + 4 + chunkSize > b.size())
+      return false;
+    out.chunk = &b[sizePos + 4];
+    out.chunkSize = static_cast<int>(chunkSize);
+    return true;
+  }
+}
+
+tresult PLUGIN_API C700Plugin::setState(IBStream* state)
+{
+  if (!state)
+    return kResultFalse;
+
+  std::vector<uint8_t> bytes;
+  uint8_t buffer[4096];
+  for (;;)
+  {
+    int32 read = 0;
+    if (state->read(buffer, sizeof(buffer), &read) != kResultOk || read <= 0)
+      break;
+    bytes.insert(bytes.end(), buffer, buffer + read);
+  }
+
+  Vst2State vst2;
+  if (ParseVst2State(bytes, vst2))
+  {
+    // 旧 VST2 版のチャンク。パラメータは正規化値で入っている
+    mKernel->RestoreStateChunk(vst2.chunk, vst2.chunkSize, vst2.isPreset, SetNormalizedParamFunc, this);
+    UpdateParams(this, vst2.bypass ? 1 : 0);
+    OnRestoreState();
+    return kResultOk;
+  }
+
+  // 新しい形式（iPlug2 版で保存したもの）は iPlug2 の処理に任せる
+  state->seek(0, IBStream::kIBSeekSet, nullptr);
+  return Plugin::setState(state);
 }
 
 tresult PLUGIN_API C700Plugin::process(ProcessData& data)

@@ -48,6 +48,14 @@ VST3 には MIDI のプログラムチェンジのイベントが無く、ホス
 - 受け取った値は、旧 VST2 版で MIDI のプログラムチェンジを受けたときと同じく、`C700Kernel::HandleProgramChange` にサンプル位置付きで渡す。Program パラメータ（`kParam_program` など）は変えない。保存もしない。
 - iPlug2 はパラメータのキューの最後の値しか使わないので、`C700Plugin::process` で全ての値を先に読む。
 
+## VST2 版からの置き換え（VST3）
+
+Cubase などは、VST3 のクラス ID が VST2 版から決まる値のとき、その VST3 を VST2 版の置き換えとして扱い、VST2 で保存したプロジェクトを VST3 で開く。
+
+- クラス ID は `config.h` の `VST3_PROCESSOR_UID` / `VST3_CONTROLLER_UID`。Steinberg の VST2 ラッパーと同じ規則で、VST2 の Unique ID（'C700'）と旧 VST2 版のエフェクト名（"C700VST"）から決めている（プロセッサは `56535443373030633730307673740000`）。一度リリースしたら変えないこと。
+- 置き換えのとき、ホストは VST2 の状態を fxb 形式（前に `'VstW'` ヘッダが付くことがある）で `setState` に渡す。`C700Plugin::setState`（`C700VST3.cpp`）でこれを判別し、中のチャンクを旧 VST2 版の形式として読む。それ以外は iPlug2 の処理に任せる。
+- fxb の予約領域（128 バイト）は、旧 C700 の fxb のように version 0 でも存在する。SDK の `tryVst2StateLoad` は version 0 のときこれを読み飛ばさないので、ここでは version 0 だけ両方の位置を試す。
+
 ## 確認
 
 `tools/c700state/statecheck.sh check` に `iplug/build/out/C700.component` と `C700.vst` を渡すと、旧版で作った基準データと比べられる（VST3 は未対応）。
@@ -55,7 +63,7 @@ VST3 には MIDI のプログラムチェンジのイベントが無く、ホス
 ## 未確認・未対応
 
 - GUI
-- VST3: 各 DAW で MIDI のプログラムチェンジが届くか（Steinberg の validator と、SDK のホスト用クラスで作ったテストでは確認済み）、Cubase での VST2 からの自動置き換え（VST3 のクラス ID と、渡されるチャンクの形式）
+- VST3: 各 DAW で MIDI のプログラムチェンジが届くか（Steinberg の validator と、SDK のホスト用クラスで作ったテストでは確認済み）、Cubase での VST2 からの自動置き換え（クラス ID と状態の読み込みは、SDK のホスト用クラスで作ったテストで確認済み）
 - パラメータが変わったときのホストへの通知（`C700Plugin::ParameterSetFunc` の TODO）
 - 新しい形式で保存したデータは旧版では読めない
 - Windows ビルド

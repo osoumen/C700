@@ -41,6 +41,14 @@
 
 #define VST3_SUBCATEGORY "Instrument|Synth"
 
+// VST3 のクラス ID は、旧 VST2 版から決まる値にする。Cubase などは、この ID の VST3 を
+// 同じプラグインの VST2 版の置き換えとして扱い、VST2 で保存したプロジェクトを VST3 で開く。
+// Steinberg の VST2 ラッパーと同じ規則: "VST" + 'T'（プロセッサ）または 'E'（コントローラ）の16進6桁、
+// VST2 の Unique ID（'C700'）の16進8桁、旧 VST2 版のエフェクト名（getEffectName の "C700VST"）を
+// 小文字にした先頭9バイトの16進18桁（足りない分は 00）。一度リリースしたら変えないこと。
+#define VST3_PROCESSOR_UID 0x56535443, 0x37303063, 0x37303076, 0x73740000
+#define VST3_CONTROLLER_UID 0x56534543, 0x37303063, 0x37303076, 0x73740000
+
 #define APP_NUM_CHANNELS 2
 #define APP_N_VECTOR_WAIT 0
 #define APP_MULT 1
