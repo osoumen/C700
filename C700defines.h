@@ -56,7 +56,7 @@ enum {
     kParam_vibdepth_15,
     kParam_vibdepth_16,
     
-    //ÂÂ«Æ’GÆ’RÂ[â€¢â€
+    //«ƒGƒR[•”
     kParam_echovol_L,
     kParam_echovol_R,
     kParam_echoFB,

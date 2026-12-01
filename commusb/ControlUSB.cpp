@@ -1,4 +1,4 @@
-/*
+﻿/*
  *  ControlUSB.cpp
  *  VOPM
  *
