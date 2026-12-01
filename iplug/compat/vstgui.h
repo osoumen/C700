@@ -10,3 +10,9 @@ enum CHoriTxtAlign
 	kCenterText,
 	kRightText
 };
+
+// RecordingViewCntls.h が使う VSTGUI のスタイルの定義（vstgui/vstcontrols.h と同じ値）。iPlug2 版の GUI では使わない
+enum
+{
+	k3DOut = 1 << 8
+};

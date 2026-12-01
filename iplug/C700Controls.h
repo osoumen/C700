@@ -523,6 +523,155 @@ private:
 };
 
 // ---------------------------------------------------------------------------
+// 文字の押しボタン（CTextKickButton）: 角の丸い黒枠に文字。押している間は黒く塗りつぶして白い文字にする。
+// 離したときに onPush を呼ぶ
+class C700TextButton : public IControl
+{
+public:
+  C700TextButton(const IRECT& bounds, const char* label, const IText& text, std::function<void(IControl*)> onPush)
+  : IControl(bounds), mLabel(label ? label : ""), mOnPush(onPush)
+  {
+    mText = text;
+  }
+
+  void Draw(IGraphics& g) override
+  {
+    const IRECT r = mRECT.GetPadded(-0.5f);
+    IText text = mText;
+    if (mPressed)
+    {
+      g.FillRoundRect(COLOR_BLACK, r, 5.f, &mBlend);
+      text.mFGColor = COLOR_WHITE;
+    }
+    else
+    {
+      g.DrawRoundRect(COLOR_BLACK, r, 5.f, &mBlend);
+      text.mFGColor = COLOR_BLACK;
+    }
+    g.DrawText(text, mLabel.c_str(), mRECT, &mBlend);
+  }
+
+  void OnMouseDown(float x, float y, const IMouseMod& mod) override
+  {
+    mPressed = true;
+    SetDirty(false);
+  }
+
+  void OnMouseUp(float x, float y, const IMouseMod& mod) override
+  {
+    const bool inside = mRECT.Contains(x, y);
+    mPressed = false;
+    SetDirty(false);
+    if (inside && mOnPush)
+      mOnPush(this);
+  }
+
+private:
+  std::string mLabel;
+  std::function<void(IControl*)> mOnPush;
+  bool mPressed = false;
+};
+
+// ---------------------------------------------------------------------------
+// 内容が変わる文字のラベル（CTextLabel）: getter の返す文字列を表示する（描画のたびに読み直す）
+class C700StringLabel : public IControl
+{
+public:
+  C700StringLabel(const IRECT& bounds, std::function<std::string()> getter, const IText& text)
+  : IControl(bounds), mGetter(getter)
+  {
+    mText = text;
+    SetIgnoreMouse(true);
+  }
+
+  bool IsDirty() override
+  {
+    const std::string s = mGetter();
+    if (s != mString)
+    {
+      mString = s;
+      SetDirty(false);
+    }
+    return IControl::IsDirty();
+  }
+
+  void Draw(IGraphics& g) override { g.DrawText(mText, mString.c_str(), mRECT, &mBlend); }
+
+private:
+  std::function<std::string()> mGetter;
+  std::string mString;
+};
+
+// ---------------------------------------------------------------------------
+// 何も描かずにマウスの操作を受け止める部品。クリックすると onClick を呼ぶ（無ければ何もしない）。
+// 録音設定やヘルプの画面を出している間、後ろの部品を操作できないようにする（旧 GUI の CFrame::setModalView）。
+// ヘルプを開く場所（旧 GUI の CSplashScreen の範囲）にも使う
+class C700ClickArea : public IControl
+{
+public:
+  C700ClickArea(const IRECT& bounds, std::function<void()> onClick = nullptr)
+  : IControl(bounds), mOnClick(onClick) {}
+
+  void Draw(IGraphics& g) override {}
+  void OnMouseDown(float x, float y, const IMouseMod& mod) override
+  {
+    if (mOnClick)
+      mOnClick();
+  }
+
+private:
+  std::function<void()> mOnClick;
+};
+
+// ---------------------------------------------------------------------------
+// 画像のリンク（CUrlLinkBox）: 画像を表示し、クリックすると URL を開く。ファイルをドロップすると onDrop を呼ぶ。
+// visible が false を返す間は、描かずにマウスの操作も受けない（後ろの部品を操作できる）
+class C700ImageLink : public IControl
+{
+public:
+  C700ImageLink(const IRECT& bounds, const IBitmap& bitmap, const char* url,
+                std::function<void(const char*)> onDrop, std::function<bool()> visible)
+  : IControl(bounds), mBitmap(bitmap), mURL(url ? url : ""), mOnDrop(onDrop), mVisible(visible) {}
+
+  bool IsDirty() override
+  {
+    const bool v = mVisible ? mVisible() : true;
+    if (v != mShown)
+    {
+      mShown = v;
+      SetIgnoreMouse(!v);
+      SetDirty(false);
+    }
+    return IControl::IsDirty();
+  }
+
+  void Draw(IGraphics& g) override
+  {
+    if (mShown)
+      g.DrawBitmap(mBitmap, mRECT, 1, &mBlend);
+  }
+
+  void OnMouseDown(float x, float y, const IMouseMod& mod) override
+  {
+    if (mShown && !mURL.empty())
+      GetUI()->OpenURL(mURL.c_str());
+  }
+
+  void OnDrop(const char* str) override
+  {
+    if (mShown && mOnDrop && str && str[0])
+      mOnDrop(str);
+  }
+
+private:
+  IBitmap mBitmap;
+  std::string mURL;
+  std::function<void(const char*)> mOnDrop;
+  std::function<bool()> mVisible;
+  bool mShown = false;
+};
+
+// ---------------------------------------------------------------------------
 // 波形表示（CWaveView）: 編集中のプログラムの BRR を展開して描く。音色が無ければ案内の文字を出す。
 // ファイルをドロップすると、編集中のプログラムに読み込む（旧 GUI と同じく波形表示が受け付ける）
 class C700WaveView : public IControl
@@ -541,7 +690,8 @@ public:
     mText = IText(18.f, kValueTextColor, nullptr, EAlign::Near, EVAlign::Middle);
   }
 
-  void SetMessageFont(const char* fontID) { mText.mFont[0] = 0; if (fontID) strncpy(mText.mFont, fontID, sizeof(mText.mFont) - 1); }
+  // 音色が無いときの案内の文字（旧 GUI は Courier 18）
+  void SetMessageText(const IText& text) { mText = text; }
 
   bool IsDirty() override
   {

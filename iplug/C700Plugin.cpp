@@ -122,6 +122,16 @@ std::string C700Plugin::DefaultSaveName(const char* ext) { return mFileOps->Defa
 void C700Plugin::AutoCalcSampleRate() { mFileOps->AutoCalcSampleRate(); }
 void C700Plugin::AutoCalcBaseKey() { mFileOps->AutoCalcBaseKey(); }
 
+bool C700Plugin::LoadSongPlayerCode(const char* path)
+{
+  // 旧 GUI の EfxAccess::LoadSongPlayerCode（VST 版）と同じ
+  DataBuffer codeFile(path);
+  if (codeFile.GetDataUsed() <= 1)
+    return false;
+  mKernel->SetPropertyPtrValue(kAudioUnitCustomProperty_SongPlayerCode, codeFile.GetDataPtr(), codeFile.GetDataSize());
+  return true;
+}
+
 bool C700Plugin::SaveCurrentProgram(const char* path, bool asXI)
 {
   if (!asXI)

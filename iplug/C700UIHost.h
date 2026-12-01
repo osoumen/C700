@@ -32,4 +32,7 @@ public:
   virtual std::string DefaultSaveName(const char* ext) = 0;
   virtual void AutoCalcSampleRate() = 0;
   virtual void AutoCalcBaseKey() = 0;
+
+  // spc/smc 書き出し用のプレイヤーコード（旧 GUI の EfxAccess::LoadSongPlayerCode）
+  virtual bool LoadSongPlayerCode(const char* path) = 0;
 };

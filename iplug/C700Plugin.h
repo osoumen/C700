@@ -65,6 +65,7 @@ public:
   std::string DefaultSaveName(const char* ext) override;
   void AutoCalcSampleRate() override;
   void AutoCalcBaseKey() override;
+  bool LoadSongPlayerCode(const char* path) override;
 
 private:
   static void PropertyNotifyFunc(int propID, void* userData);
