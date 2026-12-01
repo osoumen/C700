@@ -162,17 +162,23 @@ void C700Plugin::ParameterSetFunc(int paramID, float value, void* userData)
   This->GetParam(paramID)->Set(value);
   This->OnParamChange(paramID);
 
-  // GUI（今後作る）に新しい値を知らせる
-  This->SendParameterValueFromAPI(paramID, This->GetParam(paramID)->Value(), false);
+  // GUI に新しい値を知らせる。ここは GUI の操作か状態の復元からしか呼ばれない（UI スレッド）ので、直接知らせる。
+  // SendParameterValueFromAPI のキューは、VST3 版では iPlug2 が取り出さない（ホストの setParamNormalized で
+  // GUI が更新される前提）。Reaper の VST3 はプラグインからの変更では setParamNormalized を呼ばないので、
+  // キューを使うと GUI の表示（Filter の数値など）が変わらなかった
+  This->SendParameterValueFromDelegate(paramID, This->GetParam(paramID)->Value(), false);
 
   // ホストには、ユーザーがそのパラメータを操作したのと同じように知らせる
   // （AU: パラメータ変更のイベント、VST2: audioMasterAutomate、VST3: beginEdit/performEdit/endEdit）。
+  // GUI の部品を操作したときと同じ経路（SendParameterValueFromUI）を使う。VST3 ではこの経路が、
+  // ホストが getParamNormalized で読むコントローラ側の値も更新する。InformHostOfParamChange だけでは
+  // その値が古いままで、Reaper の VST3 では古い値が送り返されて変更が戻ってしまった。
   // 状態の復元中は知らせない。復元のあとはホストが値を読み直すので不要で、オートメーションの記録にもなりうる。
   if (This->mRestoringState == 0)
   {
     const double normalized = This->GetParam(paramID)->GetNormalized();
     This->BeginInformHostOfParamChange(paramID);
-    This->InformHostOfParamChange(paramID, normalized);
+    This->SendParameterValueFromUI(paramID, normalized);
     This->EndInformHostOfParamChange(paramID);
   }
 }
