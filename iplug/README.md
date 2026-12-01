@@ -44,7 +44,7 @@ cmake --build iplug\build-win --config Release
 - `setup.ps1` は `setup.sh` と同じことをする。SDK へのリンクは、管理者権限の要らないディレクトリのジャンクションで作る。
 - エンジンの Windows 用の部分は旧 vc2015 のプロジェクトと同じ: ピッチ検出は `noveclib/czt.cpp`・`fft.cpp`、旧プレフィックスヘッダが補っていた `windows.h` とエンディアン変換のマクロは `engine_prefix.h`、USB と波形ファイルのために `setupapi`・`winusb`・`winmm` をリンクする。
 - 画像は `resources/main.rc` でモジュールに埋め込む（`graphics/` の画像を足したら、ここにも足す）。
-- フォント: Monaco は Windows に無いので、デザインと字の大きさが近い Lucida Console、Courier は Courier New を使う（`C700UI.cpp` の `SubstituteFamily`）。文字の大きさの補正は、TrueType の hhea・head の値から求める。
+- フォント: Monaco は Windows に無いので、デザインと字の大きさが近い Lucida Console、Courier は Courier New を使う（`C700UI.cpp` の `SubstituteFamily`）。文字の大きさの補正は、TrueType の hhea・head の値から求める。NanoVG は ascender〜descender の中央で上下を揃えるので、Windows では字（「0」）の上端との差から縦位置の補正も求める（`C700Controls.h` の `TextRect`）。
 - ソースの文字コード: MSVC は BOM の無いファイルを Shift_JIS として読むので、日本語のコメントがある UTF-8 のファイルには BOM を付ける（付けないと、コメントの最後の字が改行を巻き込んで次の行が消えることがある）。
 
 ## ファイル
@@ -105,6 +105,7 @@ Cubase などは、VST3 のクラス ID が VST2 版から決まる値のとき�
 ## 未確認・未対応
 
 - Retina 用の画像（今は 1 倍の画像を拡大して使う）
+- Windows の数値の文字（Lucida Console）が Mac の Monaco より細く見える。Retina 対応のあとで見直す
 - VST3: 各 DAW で MIDI のプログラムチェンジが届くか（Steinberg の validator と、SDK のホスト用クラスで作ったテストでは確認済み）、Cubase での VST2 からの自動置き換え（クラス ID と状態の読み込みは、SDK のホスト用クラスで作ったテストで確認済み）
 - カーネルがパラメータを変えたときのホストへの通知（編集中のプログラムや EQ を GUI で変えたとき）が、各 DAW で実際に届くか
 - 新しい形式で保存したデータは旧版では読めない
