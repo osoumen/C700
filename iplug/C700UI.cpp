@@ -17,6 +17,7 @@
 
 #include "C700Controls.h"
 
+#include <memory>
 #include <set>
 #include <string>
 
@@ -112,6 +113,48 @@ namespace
     return c;
   }
 
+  // 押しボタンのコマンド（旧 GUI の C700GUI::valueChanged と同じ）
+  std::function<void(IControl*)> MakeCommand(int id, C700UIHost* host, std::function<bool()> preemphasis)
+  {
+    switch (id)
+    {
+      case kControlButtonLoad:
+        return [host, preemphasis](IControl* c) {
+          WDL_String fileName, path;
+          c->GetUI()->PromptForFile(fileName, path, EFileAction::Open, "brr aif aiff aifc wav sd2 spc");
+          if (fileName.GetLength())
+            host->LoadFileToCurrentProgram(fileName.Get(), preemphasis());
+        };
+      case kControlButtonUnload:
+        return [host](IControl*) { host->UnloadCurrentProgram(); };
+      case kControlButtonSave:
+      case kControlButtonSaveXI:
+      {
+        const bool asXI = (id == kControlButtonSaveXI);
+        return [host, asXI](IControl* c) {
+          // 音色が無ければ何もしない
+          const std::string defaultName = host->DefaultSaveName(asXI ? "xi" : "brr");
+          if (defaultName.empty())
+            return;
+          WDL_String fileName(defaultName.c_str()), path;
+          c->GetUI()->PromptForFile(fileName, path, EFileAction::Save, asXI ? "xi" : "brr");
+          if (fileName.GetLength())
+            host->SaveCurrentProgram(fileName.Get(), asXI);
+        };
+      }
+      case kControlButtonAutoSampleRate:
+        return [host](IControl*) { host->AutoCalcSampleRate(); };
+      case kControlButtonAutoKey:
+        return [host](IControl*) { host->AutoCalcBaseKey(); };
+      case kControlButtonKhaos:
+        return [host](IControl*) { host->LoadKhaos(); };
+      default:
+        // kControlButtonCopy: 旧 GUI では XMSNES 用の文字列をコピーするボタンだが、その文字列を作る処理
+        // （C700Edit::UpdateXMSNESText）が無効になっているので、何もしない
+        return nullptr;
+    }
+  }
+
   // 表の ID からつなぎ先を決める。コマンドなら false
   bool MakeBinding(const ControlInstances& d, C700UIHost* host, Binding& b)
   {
@@ -170,6 +213,12 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
   const IBitmap checkBox = g->LoadBitmap("bt_check.png", 2);
   const IBitmap rocker = g->LoadBitmap("rocker_sw.png", 3);
 
+  // Preemphasis のチェックボックス。プロパティではなく GUI だけの状態で、波形ファイルを読み込むときに使う
+  // （旧 GUI の C700GUI::IsPreemphasisOn）
+  // 部品を作り終えたあとも使うので、ボタンへのポインタを共有する
+  auto preemphasisRef = std::make_shared<IControl*>(nullptr);
+  auto preemphasisGetter = [preemphasisRef]() { return *preemphasisRef && (*preemphasisRef)->GetValue() > 0.5; };
+
   auto loadTitleBitmap = [g](const char* title, int states) {
     char name[300];
     snprintf(name, sizeof(name), "%s.png", title);
@@ -220,6 +269,23 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
                                  host->GetPropertyValue(kAudioUnitCustomProperty_EditingProgram) + step);
         }));
       }
+      else if (d.kind == 'push' && d.kind_sig == 'airy')
+      {
+        // 画像の押しボタン（読み込み・保存など）
+        const IBitmap bitmap = loadTitleBitmap(d.title, 2);
+        std::function<void(IControl*)> action = MakeCommand(d.id, host, preemphasisGetter);
+        if (bitmap.IsValid())
+          g->AttachControl(new C700KickButton(r, bitmap, action));
+      }
+      else if (d.id == kControlButtonPreemphasis && d.kind == 'cbtn' && checkBox.IsValid())
+      {
+        IText text(9.f, COLOR_BLACK, kLabelFontID, EAlign::Near);
+        Binding none;
+        C700LabelOnOffButton* c = Create<C700LabelOnOffButton>(none, r, checkBox, d.title, text);
+        c->SetValue(d.value > 0 ? 1. : 0.);   // 表の初期値（旧 GUI ではオン）
+        *preemphasisRef = c;
+        g->AttachControl(c);
+      }
       else if (d.id == kControlButtonChangeLoopPoint && rocker.IsValid())
       {
         // ループポイントを 1 ブロック（BRR で 9 バイト、16 サンプル）上下させる
@@ -229,6 +295,18 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
         }));
       }
       continue;   // そのほかのコマンドは G3 以降
+    }
+
+    if (d.kind == 'wave')
+    {
+      // 波形表示: 64001 は全体、65001 は終わりの部分、66001 はループポイントから（旧 GUI の C700Edit::SetBRRData と同じ）
+      const int which = (d.id - kAudioUnitCustomProperty_BRRData) / 1000;
+      const C700WaveView::EMode mode = which == 0 ? C700WaveView::EMode::Overview
+                                     : (which == 1 ? C700WaveView::EMode::Tail : C700WaveView::EMode::LoopHead);
+      C700WaveView* wave = new C700WaveView(r, host, mode, preemphasisGetter);
+      wave->SetMessageFont(UseFont(g, fonts, "Courier"));
+      g->AttachControl(wave);
+      continue;
     }
 
     if (b.isProperty && b.access.propId == kAudioUnitCustomProperty_ProgramName)

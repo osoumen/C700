@@ -2,6 +2,7 @@
 // C700 のヘッダは iPlug2 のヘッダより先に読み込む（VST3 SDK が RELEASE マクロを定義し直すため。engine_prefix.h 参照）
 #include "C700Kernel.h"
 #include "C700Plugin.h"
+#include "C700FileOps.h"
 #include "C700UI.h"
 #include "IPlug_include_in_plug_src.h"
 
@@ -34,6 +35,7 @@ C700Plugin::C700Plugin(const InstanceInfo& info)
 
   createPropertyParamMap(mPropertyParams);
   mKernel = new C700Kernel();
+  mFileOps = new C700FileOps(mKernel, this);
   mKernel->SetParameterSetFunc(ParameterSetFunc, this);
   // カーネルは通知先が未設定かを確かめずに呼ぶところがある（SetBRRData など）ので、必ず設定する
   mKernel->SetPropertyNotifyFunc(PropertyNotifyFunc, this);
@@ -49,6 +51,7 @@ C700Plugin::C700Plugin(const InstanceInfo& info)
 
 C700Plugin::~C700Plugin()
 {
+  delete mFileOps;
   delete mKernel;
 }
 
@@ -103,6 +106,29 @@ int C700Plugin::GetBRRSampleCount()
 {
   const BRRData* brr = mKernel->GetBRRData();
   return (brr && brr->data) ? brr->samples() : 0;
+}
+
+void C700Plugin::GetBRRData(const unsigned char** data, int* size)
+{
+  const BRRData* brr = mKernel->GetBRRData();
+  *data = brr ? brr->data : nullptr;
+  *size = brr ? brr->size : 0;
+}
+
+bool C700Plugin::LoadFileToCurrentProgram(const char* path, bool preemphasis) { return mFileOps->LoadToCurrentProgram(path, preemphasis); }
+void C700Plugin::LoadKhaos() { mFileOps->LoadKhaos(); }
+void C700Plugin::UnloadCurrentProgram() { mFileOps->Unload(); }
+std::string C700Plugin::DefaultSaveName(const char* ext) { return mFileOps->DefaultSaveName(ext); }
+void C700Plugin::AutoCalcSampleRate() { mFileOps->AutoCalcSampleRate(); }
+void C700Plugin::AutoCalcBaseKey() { mFileOps->AutoCalcBaseKey(); }
+
+bool C700Plugin::SaveCurrentProgram(const char* path, bool asXI)
+{
+  if (!asXI)
+    return mFileOps->SaveBRR(path);
+  // XI のエンベロープの計算にホストのテンポを使う（旧 VST 版と同じく、取れなければ 125）
+  const double tempo = GetTempo() > 0 ? GetTempo() : 125.0;
+  return mFileOps->SaveXI(path, tempo);
 }
 
 // カーネル側でプロパティが変わったとき。GUI を作るときに UI への通知に使う

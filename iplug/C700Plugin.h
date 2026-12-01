@@ -9,6 +9,7 @@
 #include <map>
 
 class C700Kernel;
+class C700FileOps;
 
 using namespace iplug;
 
@@ -56,6 +57,14 @@ public:
   std::string GetPropertyString(int propId) override;
   void SetPropertyString(int propId, const char* str) override;
   int GetBRRSampleCount() override;
+  void GetBRRData(const unsigned char** data, int* size) override;
+  bool LoadFileToCurrentProgram(const char* path, bool preemphasis) override;
+  void LoadKhaos() override;
+  void UnloadCurrentProgram() override;
+  bool SaveCurrentProgram(const char* path, bool asXI) override;
+  std::string DefaultSaveName(const char* ext) override;
+  void AutoCalcSampleRate() override;
+  void AutoCalcBaseKey() override;
 
 private:
   static void PropertyNotifyFunc(int propID, void* userData);
@@ -64,6 +73,7 @@ private:
   static void SetNormalizedParamFunc(int paramID, float value, void* userData);
 
   C700Kernel* mKernel = nullptr;
+  C700FileOps* mFileOps = nullptr;
   std::map<int, PropertyDescription> mPropertyParams;   // プロパティの型を調べるため（C700Properties.cpp の表）
 
   // 状態の復元中かどうか。復元中にカーネルが変えたパラメータはホストに通知しない（ParameterSetFunc）

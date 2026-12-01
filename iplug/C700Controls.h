@@ -11,6 +11,8 @@
 #include "IControl.h"
 #include "IControls.h"
 #include "C700UIHost.h"
+#include "C700Properties.h"
+#include "brrcodec.h"
 
 #include <cmath>
 #include <cstdio>
@@ -207,6 +209,7 @@ public:
     IText text = mText;
     if (mColorFunc)
       text.mFGColor = mColorFunc(v);
+    g.FillRect(COLOR_BLACK, mRECT, &mBlend);   // VSTGUI の CParamDisplay と同じく黒い背景
     g.DrawText(text, str, mRECT, &mBlend);
   }
 
@@ -247,6 +250,7 @@ public:
   {
     char str[64];
     FormatValue(str, sizeof(str));
+    g.FillRect(COLOR_BLACK, mRECT, &mBlend);   // VSTGUI の CTextEdit と同じく黒い背景
     g.DrawText(mText, str, mRECT, &mBlend);
   }
 
@@ -308,7 +312,11 @@ public:
     return IControl::IsDirty();
   }
 
-  void Draw(IGraphics& g) override { g.DrawText(mText, mString.c_str(), mRECT, &mBlend); }
+  void Draw(IGraphics& g) override
+  {
+    g.FillRect(COLOR_BLACK, mRECT, &mBlend);   // VSTGUI の CTextEdit と同じく黒い背景
+    g.DrawText(mText, mString.c_str(), mRECT, &mBlend);
+  }
 
   void OnMouseDown(float x, float y, const IMouseMod& mod) override
   {
@@ -481,6 +489,182 @@ private:
   IBitmap mBitmap;
   std::function<void(int)> mOnStep;
   int mPressed = 0;
+};
+
+// ---------------------------------------------------------------------------
+// 押しボタン（CKickButton）: 2 状態の画像（縦に並ぶ。押されていない・押された）。離したときに onPush を呼ぶ
+class C700KickButton : public IControl
+{
+public:
+  C700KickButton(const IRECT& bounds, const IBitmap& bitmap, std::function<void(IControl*)> onPush)
+  : IControl(bounds), mBitmap(bitmap), mOnPush(onPush) {}
+
+  void Draw(IGraphics& g) override { g.DrawBitmap(mBitmap, mRECT, mPressed ? 2 : 1, &mBlend); }
+
+  void OnMouseDown(float x, float y, const IMouseMod& mod) override
+  {
+    mPressed = true;
+    SetDirty(false);
+  }
+
+  void OnMouseUp(float x, float y, const IMouseMod& mod) override
+  {
+    const bool inside = mRECT.Contains(x, y);
+    mPressed = false;
+    SetDirty(false);
+    if (inside && mOnPush)
+      mOnPush(this);
+  }
+
+private:
+  IBitmap mBitmap;
+  std::function<void(IControl*)> mOnPush;
+  bool mPressed = false;
+};
+
+// ---------------------------------------------------------------------------
+// 波形表示（CWaveView）: 編集中のプログラムの BRR を展開して描く。音色が無ければ案内の文字を出す。
+// ファイルをドロップすると、編集中のプログラムに読み込む（旧 GUI と同じく波形表示が受け付ける）
+class C700WaveView : public IControl
+{
+public:
+  enum class EMode
+  {
+    Overview,   // 全体。ループポイントに黄色の線を引く
+    Tail,       // 終わりの部分（表示の幅のサンプル数）
+    LoopHead    // ループポイントから（表示の幅のサンプル数）
+  };
+
+  C700WaveView(const IRECT& bounds, C700UIHost* host, EMode mode, std::function<bool()> preemphasis)
+  : IControl(bounds), mHost(host), mMode(mode), mPreemphasis(preemphasis)
+  {
+    mText = IText(18.f, kValueTextColor, nullptr, EAlign::Near, EVAlign::Middle);
+  }
+
+  void SetMessageFont(const char* fontID) { mText.mFont[0] = 0; if (fontID) strncpy(mText.mFont, fontID, sizeof(mText.mFont) - 1); }
+
+  bool IsDirty() override
+  {
+    const unsigned char* data = nullptr;
+    int size = 0;
+    mHost->GetBRRData(&data, &size);
+    const int loopPoint = (int)mHost->GetPropertyValue(kAudioUnitCustomProperty_LoopPoint) / 9 * 16;
+    if (data != mData || size != mSize || loopPoint != mLoopPoint)
+    {
+      mData = data;
+      mSize = size;
+      mLoopPoint = loopPoint;
+      Rebuild();
+      SetDirty(false);
+    }
+    return IControl::IsDirty();
+  }
+
+  void Draw(IGraphics& g) override
+  {
+    static const IColor kBack(255, 67, 75, 88);
+    g.FillRect(kBack, mRECT, &mBlend);
+    g.DrawRect(COLOR_BLACK, mRECT, &mBlend);
+
+    if (mColumns.empty())
+    {
+#if defined OS_MAC
+      const char* msg = "Drop .aif .wav .brr .spc";
+#else
+      const char* msg = "Drop .wav .brr .spc";
+#endif
+      g.DrawText(mText, msg, mRECT.GetTranslated(10.f, 16.f), &mBlend);
+      return;
+    }
+
+    // 1 ピクセルごとの最小値と最大値を結ぶ（旧 GUI の CWaveView::setWave と同じ描き方）
+    const float center = mRECT.H() / 2.f - 1.f;
+    float prevX = 0, prevY = 0;
+    for (size_t i = 0; i < mColumns.size(); i++)
+    {
+      const float x = mRECT.L + 1.f + (float)i;
+      const float yMin = mRECT.T + center - mColumns[i].first * center + 2.f;
+      const float yMax = mRECT.T + center - mColumns[i].second * center + 2.f;
+      if (i > 0)
+        g.DrawLine(kValueTextColor, prevX, prevY, x, yMin, &mBlend);
+      if (yMin != yMax)
+        g.DrawLine(kValueTextColor, x, yMin, x, yMax, &mBlend);
+      prevX = x;
+      prevY = yMax;
+    }
+
+    if (mMode == EMode::Overview && mLoopPoint > 0 && mNumSamples > 0)
+    {
+      const float x = mRECT.L + mRECT.W() * mLoopPoint / mNumSamples;
+      g.DrawLine(COLOR_YELLOW, x, mRECT.T + 2.f, x, mRECT.B - 1.f, &mBlend);
+    }
+  }
+
+  void OnDrop(const char* str) override
+  {
+    if (str && str[0])
+      mHost->LoadFileToCurrentProgram(str, mPreemphasis ? mPreemphasis() : false);
+  }
+
+private:
+  void Rebuild()
+  {
+    mColumns.clear();
+    mNumSamples = 0;
+    if (!mData || mSize < 9)
+      return;
+
+    const int total = mSize / 9 * 16;
+    std::vector<short> wave(total);
+    brrdecode(const_cast<unsigned char*>(mData), wave.data(), 0, 0);   // brrdecode は書き換えないが const を取らない
+
+    const int width = (int)mRECT.W();
+    int start = 0, length = total;
+    if (mMode == EMode::Tail)
+    {
+      start = total < width ? 0 : total - width;
+      length = total < width ? total : width;
+    }
+    else if (mMode == EMode::LoopHead)
+    {
+      start = mLoopPoint < total ? mLoopPoint : total;
+      length = (start + width) < total ? width : (total - start);
+    }
+    if (length <= 0)
+      return;
+    mNumSamples = (mMode == EMode::Overview) ? total : length;
+
+    // 表示の幅（左右 1 ピクセルの余白を除く）に、各列の最小値と最大値を求める
+    const float pixelPerFrame = (float)width / (float)length;
+    float xLoc = 1.f;
+    float mn = 0.f, mx = 0.f;
+    bool first = true;
+    for (int i = 0; i < length; i++)
+    {
+      const float v = wave[start + i] / 32768.f;
+      if (first) { mn = mx = v; first = false; }
+      if (v < mn) mn = v;
+      if (v > mx) mx = v;
+      xLoc += pixelPerFrame;
+      if (xLoc >= 1.f)
+      {
+        float whole;
+        xLoc = std::modf(xLoc, &whole);
+        for (int k = 0; k < (int)whole; k++)
+          mColumns.push_back(std::make_pair(mn, mx));
+        first = true;
+      }
+    }
+  }
+
+  C700UIHost* mHost;
+  EMode mMode;
+  std::function<bool()> mPreemphasis;
+  const unsigned char* mData = nullptr;
+  int mSize = -1;
+  int mLoopPoint = -1;
+  int mNumSamples = 0;
+  std::vector<std::pair<float, float>> mColumns;   // 列ごとの（最小値, 最大値）。-1〜1
 };
 
 // ---------------------------------------------------------------------------
