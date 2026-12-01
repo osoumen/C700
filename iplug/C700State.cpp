@@ -1,4 +1,4 @@
-// C700 の iPlug2 版の保存と復元。
+﻿// C700 の iPlug2 版の保存と復元。
 //
 // 新しい形式（SerializeState が書く）:
 //   int magic = 'C7ST', int version = 1, int size, 続けて size バイトの状態チャンク

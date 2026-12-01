@@ -1,4 +1,4 @@
-// C700 の iPlug2 版の GUI の組み立て（C700UI.cpp）
+﻿// C700 の iPlug2 版の GUI の組み立て（C700UI.cpp）
 #pragma once
 
 #include "IPlug_include_in_plug_hdr.h"

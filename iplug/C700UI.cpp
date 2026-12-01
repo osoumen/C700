@@ -1,4 +1,4 @@
-// C700 の iPlug2 版の GUI の組み立て。
+﻿// C700 の iPlug2 版の GUI の組み立て。
 // 旧 GUI と同じ表（ControlInstacnesDefs.h の sCntl[]）から部品を作る。
 //
 // 表の ID で、部品のつなぎ先が決まる（旧 GUI の C700GUI::valueChanged と同じ）:

@@ -1,4 +1,4 @@
-/*
+﻿/*
  *  FileAccess.h
  *  C700
  *

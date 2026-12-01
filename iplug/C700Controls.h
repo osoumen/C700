@@ -1,4 +1,4 @@
-// C700 の iPlug2 版の GUI 部品（IGraphics）。
+﻿// C700 の iPlug2 版の GUI 部品（IGraphics）。
 // 旧 GUI（VSTGUI 3）の自作部品（MyKnob、MySlider、MyParamDisplay、MyTextEdit、LabelOnOffButton など）と
 // 同じ見た目と操作になるように作る。
 //

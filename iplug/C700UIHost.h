@@ -1,4 +1,4 @@
-// GUI からエンジン（C700Kernel）のプロパティを読み書きするためのインターフェース。
+﻿// GUI からエンジン（C700Kernel）のプロパティを読み書きするためのインターフェース。
 // 旧 GUI の EfxAccess と同じく、UI スレッドからカーネルを直接呼ぶ。C700Plugin が実装する。
 // カーネル側の変化は、GUI の部品が描画のたびに値を読み直して検出する（C700Controls.h の PropertyBound）。
 #pragma once

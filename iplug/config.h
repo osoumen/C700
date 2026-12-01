@@ -1,4 +1,4 @@
-// C700 の iPlug2 版の設定。
+﻿// C700 の iPlug2 版の設定。
 // 互換性のため、プラグインの識別子は旧版と同じにする（AU: aumu / C700 / VeMa、VST2: 'C700'）。
 #pragma once
 

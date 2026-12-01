@@ -1,4 +1,4 @@
-// C700 の iPlug2 版（GUI なしの試作）。
+﻿// C700 の iPlug2 版（GUI なしの試作）。
 // C700 のヘッダは iPlug2 のヘッダより先に読み込む（VST3 SDK が RELEASE マクロを定義し直すため。engine_prefix.h 参照）
 #include "C700Kernel.h"
 #include "C700Plugin.h"

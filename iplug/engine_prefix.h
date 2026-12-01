@@ -1,4 +1,4 @@
-// iPlug2 版のビルドで、C700 のエンジンのソースすべてに先に読み込ませるヘッダ。
+﻿// iPlug2 版のビルドで、C700 のエンジンのソースすべてに先に読み込ませるヘッダ。
 // 旧ビルドではプレフィックスヘッダ（C700_Prefix*.pch）が vstgui.h を読み込み、そこから
 // MAC マクロと標準ヘッダ、CoreFoundation（Windows では windows.h）が入っていた。iPlug2 版ではそれをここで補う。
 #pragma once

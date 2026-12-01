@@ -1,4 +1,4 @@
-/*
+﻿/*
  *  FileAccess.cpp
  *  C700
  *

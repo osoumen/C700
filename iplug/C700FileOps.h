@@ -1,4 +1,4 @@
-// 編集中のプログラムへの音色の読み込みと書き出し、波形からの自動計算。
+﻿// 編集中のプログラムへの音色の読み込みと書き出し、波形からの自動計算。
 // 旧 GUI の C700GUI（loadToCurrentProgram* / saveFromCurrentProgram* / autocalc* / loadToCurrentProgramFromKhaos）と
 // 同じ処理。旧 GUI は EfxAccess を通していたが、ここではカーネルを直接呼ぶ（UI スレッドから）。
 #pragma once
