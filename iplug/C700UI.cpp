@@ -79,13 +79,16 @@ namespace
 
   // 旧 GUI のフォント名の、Windows での代わり。旧 GUI（VSTGUI）は Windows でも同じ名前を指定していたが、
   // Monaco などは Windows に無い。見つからないとラベルのフォントになるので、似た等幅のフォントにする
-  const char* SubstituteFamily(const std::string& family)
+  // sizeRatio には、代わりのフォントの字を元のフォントと同じくらいの大きさにするための倍率を返す
+  // （Consolas は同じ em でも Monaco より字幅（0.55 em と 0.60 em）も字の高さも 1 割ほど小さい）
+  std::string SubstituteFamily(const std::string& family, float& sizeRatio)
   {
+    sizeRatio = 1.f;
 #ifdef OS_WIN
-    if (family == "Monaco") return "Consolas";
+    if (family == "Monaco") { sizeRatio = 1.1f; return "Consolas"; }
     if (family == "Courier") return "Courier New";
 #endif
-    return family.c_str();
+    return family;
   }
 
   // 文字の大きさの補正。旧 GUI（VSTGUI）はフォントの大きさを CoreText のポイント（em の大きさ）として使っていた。
@@ -165,10 +168,11 @@ namespace
       family.resize(family.size() - boldSuffix.size());
       style = ETextStyle::Bold;
     }
-    family = SubstituteFamily(family);
+    float sizeRatio;
+    family = SubstituteFamily(family, sizeRatio);
     if (!PlatformFontExists(family.c_str(), style) || !g->LoadFont(name, family.c_str(), style))
       return kLabelFontID;
-    gFontScale[name] = MeasureFontScale(family.c_str(), style);
+    gFontScale[name] = MeasureFontScale(family.c_str(), style) * sizeRatio;
     return loaded.insert(name).first->c_str();
   }
 

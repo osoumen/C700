@@ -31,9 +31,9 @@ cmake --build iplug/build -j8
 
 パッチを作り直すときは、`deps/iPlug2` で変更してから `git -C iplug/deps/iPlug2 diff > iplug/patches/<名前>.patch`。
 
-## Windows でのビルド（未確認）
+## Windows でのビルド
 
-Visual Studio 2022 と CMake、Git が要る。PowerShell で:
+Visual Studio 2022 と CMake、Git が要る。64 ビット版だけを作る（32 ビット版は作らない）。PowerShell で:
 
 ```
 powershell -ExecutionPolicy Bypass -File iplug\setup.ps1
@@ -44,7 +44,8 @@ cmake --build iplug\build-win --config Release
 - `setup.ps1` は `setup.sh` と同じことをする。SDK へのリンクは、管理者権限の要らないディレクトリのジャンクションで作る。
 - エンジンの Windows 用の部分は旧 vc2015 のプロジェクトと同じ: ピッチ検出は `noveclib/czt.cpp`・`fft.cpp`、旧プレフィックスヘッダが補っていた `windows.h` とエンディアン変換のマクロは `engine_prefix.h`、USB と波形ファイルのために `setupapi`・`winusb`・`winmm` をリンクする。
 - 画像は `resources/main.rc` でモジュールに埋め込む（`graphics/` の画像を足したら、ここにも足す）。
-- フォント: Monaco は Windows に無いので Consolas、Courier は Courier New を使う（`C700UI.cpp` の `SubstituteFamily`）。文字の大きさの補正は、TrueType の hhea・head の値から求める。
+- フォント: Monaco は Windows に無いので Consolas、Courier は Courier New を使う（`C700UI.cpp` の `SubstituteFamily`）。文字の大きさの補正は、TrueType の hhea・head の値から求める。Consolas は同じ大きさでも Monaco より字が 1 割ほど小さいので、1.1 倍にする。
+- ソースの文字コード: MSVC は BOM の無いファイルを Shift_JIS として読むので、日本語のコメントがある UTF-8 のファイルには BOM を付ける（付けないと、コメントの最後の字が改行を巻き込んで次の行が消えることがある）。
 
 ## ファイル
 
@@ -107,4 +108,4 @@ Cubase などは、VST3 のクラス ID が VST2 版から決まる値のとき�
 - VST3: 各 DAW で MIDI のプログラムチェンジが届くか（Steinberg の validator と、SDK のホスト用クラスで作ったテストでは確認済み）、Cubase での VST2 からの自動置き換え（クラス ID と状態の読み込みは、SDK のホスト用クラスで作ったテストで確認済み）
 - カーネルがパラメータを変えたときのホストへの通知（編集中のプログラムや EQ を GUI で変えたとき）が、各 DAW で実際に届くか
 - 新しい形式で保存したデータは旧版では読めない
-- Windows ビルド（`setup.ps1`、CMake の Windows 用の設定、`resources/main.rc`、フォントの代わりは用意したが、Windows でまだビルドしていない）。32 ビット版を作るか
+- Windows: VST2 は Cubase と Reaper で動くのを確認した。VST3 はまだ確認していない
