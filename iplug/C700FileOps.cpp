@@ -12,7 +12,11 @@
 #include "XIFile.h"
 #include "FileAccess.h"
 #include "brrcodec.h"
-#include "czt.h"
+#if MAC
+#include "czt.h"                // estimatebasefreq（vDSP を使う版）
+#else
+#include "noveclib/fft_czt.h"   // estimatebasefreq（Windows。旧 GUI の C700GUI.cpp と同じ）
+#endif
 #include "../MersenneTwister.h"   // iPlug2 にも同名のヘッダがあるので、C700 のものを明示する
 
 #include <cmath>

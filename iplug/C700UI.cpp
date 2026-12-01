@@ -62,9 +62,30 @@ namespace
     if (matched) CFRelease(matched);
     CFRelease(keySet); CFRelease(desc); CFRelease(dict); CFRelease(sty); CFRelease(fam);
     return found;
+#elif defined OS_WIN
+    // IGraphicsWin::LoadPlatformFont と同じく、そのファミリーがあるかを列挙で調べる
+    LOGFONTW lf = {};
+    lf.lfCharSet = DEFAULT_CHARSET;
+    MultiByteToWideChar(CP_UTF8, 0, family, -1, lf.lfFaceName, LF_FACESIZE);
+    HDC hdc = GetDC(NULL);
+    // 見つかったらコールバックが -1 を返して列挙を止め、その値が返る（IGraphicsWin の GetHFont と同じ判定）
+    const int result = EnumFontFamiliesExW(hdc, &lf, [](const LOGFONTW*, const TEXTMETRICW*, DWORD, LPARAM) -> int { return -1; }, 0, 0);
+    ReleaseDC(NULL, hdc);
+    return result == -1;
 #else
     return true;
 #endif
+  }
+
+  // 旧 GUI のフォント名の、Windows での代わり。旧 GUI（VSTGUI）は Windows でも同じ名前を指定していたが、
+  // Monaco などは Windows に無い。見つからないとラベルのフォントになるので、似た等幅のフォントにする
+  const char* SubstituteFamily(const std::string& family)
+  {
+#ifdef OS_WIN
+    if (family == "Monaco") return "Consolas";
+    if (family == "Courier") return "Courier New";
+#endif
+    return family.c_str();
   }
 
   // 文字の大きさの補正。旧 GUI（VSTGUI）はフォントの大きさを CoreText のポイント（em の大きさ）として使っていた。
@@ -87,6 +108,31 @@ namespace
     if (font) CFRelease(font);
     CFRelease(desc); CFRelease(dict); CFRelease(sty); CFRelease(fam);
     return scale > 0.f ? scale : 1.f;
+#elif defined OS_WIN
+    // NanoVG（fontstash / stb_truetype）が使うのと同じ値（TrueType の hhea の ascender・descender と head の unitsPerEm）で求める
+    HDC hdc = CreateCompatibleDC(NULL);
+    wchar_t face[LF_FACESIZE] = {};
+    MultiByteToWideChar(CP_UTF8, 0, family, -1, face, LF_FACESIZE);
+    HFONT font = CreateFontW(-1000, 0, 0, 0, style == ETextStyle::Bold ? FW_BOLD : FW_REGULAR, style == ETextStyle::Italic, 0, 0,
+                             DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH, face);
+    HGDIOBJ old = SelectObject(hdc, font);
+    auto be16 = [](const unsigned char* p) { return (int)(short)((p[0] << 8) | p[1]); };
+    unsigned char hhea[8] = {}, head[20] = {};
+    float scale = 1.f;
+    const DWORD tagHhea = 'h' | ('h' << 8) | ('e' << 16) | ('a' << 24);   // GetFontData のタグはリトルエンディアン
+    const DWORD tagHead = 'h' | ('e' << 8) | ('a' << 16) | ('d' << 24);
+    if (GetFontData(hdc, tagHhea, 0, hhea, sizeof(hhea)) == sizeof(hhea) &&
+        GetFontData(hdc, tagHead, 0, head, sizeof(head)) == sizeof(head))
+    {
+      const int ascender = be16(hhea + 4), descender = be16(hhea + 6);
+      const int unitsPerEm = (head[18] << 8) | head[19];
+      if (unitsPerEm > 0 && ascender - descender > 0)
+        scale = (float)(ascender - descender) / (float)unitsPerEm;
+    }
+    SelectObject(hdc, old);
+    DeleteObject(font);
+    DeleteDC(hdc);
+    return scale;
 #else
     return 1.f;
 #endif
@@ -119,6 +165,7 @@ namespace
       family.resize(family.size() - boldSuffix.size());
       style = ETextStyle::Bold;
     }
+    family = SubstituteFamily(family);
     if (!PlatformFontExists(family.c_str(), style) || !g->LoadFont(name, family.c_str(), style))
       return kLabelFontID;
     gFontScale[name] = MeasureFontScale(family.c_str(), style);

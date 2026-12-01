@@ -39,7 +39,6 @@ set(C700_ENGINE_SOURCES
   SpcFileGenerate.cpp
   XIFile.cpp
   brrcodec.cpp
-  czt.cpp
   commusb/ControlUSB.cpp
   commusb/SpcControlDevice.cpp
   snes_spc/SNES_SPC.cpp
@@ -51,7 +50,11 @@ set(C700_ENGINE_SOURCES
   snes_spc/spc.cpp
 )
 if(APPLE)
-  list(APPEND C700_ENGINE_SOURCES macOSUtils.mm)
+  # ピッチ検出（estimatebasefreq）は macOS では vDSP を使う czt.cpp
+  list(APPEND C700_ENGINE_SOURCES czt.cpp macOSUtils.mm)
+else()
+  # Windows では noveclib のもの（旧 vc2015 のプロジェクトと同じ）
+  list(APPEND C700_ENGINE_SOURCES noveclib/czt.cpp noveclib/fft.cpp)
 endif()
 list(TRANSFORM C700_ENGINE_SOURCES PREPEND "${C700_ROOT}/")
 
@@ -68,16 +71,25 @@ set(C700_PLUGIN_SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/C700FileOps.h
 )
 
-# 旧ビルドのプレフィックスヘッダの代わり（MAC マクロ、標準ヘッダ、CoreFoundation）
-set_source_files_properties(${C700_ENGINE_SOURCES} ${C700_PLUGIN_SOURCES} PROPERTIES
-  COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/engine_prefix.h;-w")
+# 旧ビルドのプレフィックスヘッダの代わり（MAC マクロ、標準ヘッダ、CoreFoundation、Windows では windows.h）。
+# 警告は旧ビルドと同じく出さない
+if(MSVC)
+  set_source_files_properties(${C700_ENGINE_SOURCES} ${C700_PLUGIN_SOURCES} PROPERTIES
+    COMPILE_OPTIONS "/FI${CMAKE_CURRENT_SOURCE_DIR}/engine_prefix.h;/w")
+else()
+  set_source_files_properties(${C700_ENGINE_SOURCES} ${C700_PLUGIN_SOURCES} PROPERTIES
+    COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/engine_prefix.h;-w")
+endif()
 
-# GUI の画像（旧 GUI と共有）。バンドルの Resources に入る
+# GUI の画像（旧 GUI と共有）。macOS ではバンドルの Resources に入る。
+# Windows では resources/main.rc でモジュールに埋め込む（画像のフォルダを RC_INCLUDE_DIRS で渡す）。
+# 画像を増やしたら resources/main.rc にも足すこと
 file(GLOB C700_GUI_IMAGES "${C700_ROOT}/graphics/*.png")
 
 iplug_add_plugin(${PROJECT_NAME}
   SOURCES ${C700_PLUGIN_SOURCES} ${C700_ENGINE_SOURCES}
   RESOURCES ${C700_GUI_IMAGES}
+  RC_INCLUDE_DIRS ${C700_ROOT}/graphics
   FORMATS AU VST2 VST3
   DEFINES SAMPLE_TYPE_FLOAT VST3_NUM_MIDI_IN_CHANS=16 VST3_NUM_CC_CHANS=16
 )
@@ -90,7 +102,13 @@ foreach(_t C700-au C700-vst2 C700-vst3)
       ${C700_ROOT}
       ${C700_ROOT}/snes_spc
       ${C700_ROOT}/commusb)
-    target_link_libraries(${_t} PRIVATE "-framework IOKit" "-framework AudioToolbox" "-framework CoreServices" "-framework Accelerate")
+    if(APPLE)
+      target_link_libraries(${_t} PRIVATE "-framework IOKit" "-framework AudioToolbox" "-framework CoreServices" "-framework Accelerate")
+    elseif(WIN32)
+      # 実機（G.I.M.I.C）の USB、波形ファイルの読み込み（旧 vc2015 では #pragma comment で指定していたもの）
+      target_link_libraries(${_t} PRIVATE setupapi winusb winmm)
+      target_compile_definitions(${_t} PRIVATE _CRT_SECURE_NO_DEPRECATE=1)
+    endif()
   endif()
 endforeach()
 

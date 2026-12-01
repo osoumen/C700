@@ -1,6 +1,6 @@
-# C700 iPlug2 版（試作・GUI なし）
+# C700 iPlug2 版（移行中）
 
-旧版（VSTGUI 3 + AU SDK / VST2 SDK）から iPlug2 へ移行するための試作。エンジン（`C700Kernel` 以下）は旧版と同じソースを使い、ここにはホストとのやりとりだけを置く。GUI はまだ無い。
+旧版（VSTGUI 3 + AU SDK / VST2 SDK）から iPlug2 へ移行した版。エンジン（`C700Kernel` 以下）は旧版と同じソースを使い、ここにはホストとのやりとりと GUI（IGraphics）を置く。
 
 - 出力: AU（aumu / C700 / VeMa）、VST2（'C700'）、VST3。識別子とパラメータの番号は旧版と同じ。
 - 最小 macOS: 13
@@ -31,6 +31,21 @@ cmake --build iplug/build -j8
 
 パッチを作り直すときは、`deps/iPlug2` で変更してから `git -C iplug/deps/iPlug2 diff > iplug/patches/<名前>.patch`。
 
+## Windows でのビルド（未確認）
+
+Visual Studio 2022 と CMake、Git が要る。PowerShell で:
+
+```
+powershell -ExecutionPolicy Bypass -File iplug\setup.ps1
+cmake -S iplug -B iplug\build-win -G "Visual Studio 17 2022" -A x64
+cmake --build iplug\build-win --config Release
+```
+
+- `setup.ps1` は `setup.sh` と同じことをする。SDK へのリンクは、管理者権限の要らないディレクトリのジャンクションで作る。
+- エンジンの Windows 用の部分は旧 vc2015 のプロジェクトと同じ: ピッチ検出は `noveclib/czt.cpp`・`fft.cpp`、旧プレフィックスヘッダが補っていた `windows.h` とエンディアン変換のマクロは `engine_prefix.h`、USB と波形ファイルのために `setupapi`・`winusb`・`winmm` をリンクする。
+- 画像は `resources/main.rc` でモジュールに埋め込む（`graphics/` の画像を足したら、ここにも足す）。
+- フォント: Monaco は Windows に無いので Consolas、Courier は Courier New を使う（`C700UI.cpp` の `SubstituteFamily`）。文字の大きさの補正は、TrueType の hhea・head の値から求める。
+
 ## ファイル
 
 - `C700Plugin.cpp/h`: パラメータ、MIDI、音声出力。旧 VST2 版（`C700VST.cpp`）と同じ割り当て。
@@ -38,6 +53,17 @@ cmake --build iplug/build -j8
 - `C700VST3.cpp`: VST3 での MIDI チャンネルごとのプログラムチェンジ（下記）。
 - `engine_prefix.h`、`compat/vstgui.h`: 旧ビルドのプレフィックスヘッダ（`vstgui.h` 経由）が補っていたマクロとヘッダの代わり。
 - 旧 AU 版と同じく、AU 版だけエンジンを `AU=1` でコンパイルする（旧 ClassInfo の辞書を読むため）。
+- `C700UI.cpp`: GUI の組み立て。旧 GUI と同じ表（`ControlInstacnesDefs.h` の `sCntl[]`、`RecordingViewCntls.h` の `sRecordingViewCntls[]`）と画像（`graphics/*.png`）から部品を作る。録音設定の画面とヘルプの画面は、部品のグループとして作って出し入れする。
+- `C700Controls.h`: GUI の部品。旧 GUI の自作部品（`MyKnob`、`MySlider`、`MyParamDisplay`、`MyTextEdit`、`WaveView` など）と同じ見た目と操作。部品はパラメータ（iPlug2 のパラメータ）にもプロパティ（`PropertyBound`）にもつなげる。
+- `C700UIHost.h`: GUI からエンジンを使うためのインターフェース（旧 GUI の `EfxAccess` の代わり）。`C700Plugin` が実装する。UI スレッドからカーネルを直接呼ぶ。カーネル側の変化は、部品が描画のたびに値を読み直して反映する。
+- `C700FileOps.cpp/h`: 音色の読み込み・書き出しと、波形からの自動計算。旧 GUI の `C700GUI` から移した処理。
+
+## GUI
+
+- 画面の大きさ、部品の位置、画像は旧 GUI と同じ。表の ID で、部品のつなぎ先（パラメータ、プロパティ、コマンド）が決まる。
+- フォントはシステムのものを名前で読み込む（Arial、Monaco など）。IGraphics の NanoVG の描画は文字の大きさを「アセンダからディセンダまでの高さ」として扱うので、旧 GUI（CoreText のポイント）と同じ大きさになるよう、フォントごとに比率を掛けている（`C700UI.cpp` の `Text()`）。
+- iPlug2 は macOS で、`config.h` の `BUNDLE_DOMAIN.BUNDLE_MFR.<形式>.BUNDLE_NAME` のバンドル ID で自分のバンドルを探して画像を読む。`resources/*-Info.plist` の `CFBundleIdentifier` と一致させること。
+- 旧 GUI でも無効だった XMSNES 用の文字列と、その Copy ボタンの動作は作っていない。
 
 ## 保存形式
 
@@ -77,8 +103,8 @@ Cubase などは、VST3 のクラス ID が VST2 版から決まる値のとき�
 
 ## 未確認・未対応
 
-- GUI
+- Retina 用の画像（今は 1 倍の画像を拡大して使う）
 - VST3: 各 DAW で MIDI のプログラムチェンジが届くか（Steinberg の validator と、SDK のホスト用クラスで作ったテストでは確認済み）、Cubase での VST2 からの自動置き換え（クラス ID と状態の読み込みは、SDK のホスト用クラスで作ったテストで確認済み）
-- カーネルがパラメータを変えたときのホストへの通知は、GUI からの操作で実際に届くか未確認（GUI ができてから確認する）
+- カーネルがパラメータを変えたときのホストへの通知（編集中のプログラムや EQ を GUI で変えたとき）が、各 DAW で実際に届くか
 - 新しい形式で保存したデータは旧版では読めない
-- Windows ビルド
+- Windows ビルド（`setup.ps1`、CMake の Windows 用の設定、`resources/main.rc`、フォントの代わりは用意したが、Windows でまだビルドしていない）。32 ビット版を作るか
