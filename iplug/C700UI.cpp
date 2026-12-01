@@ -79,13 +79,13 @@ namespace
 
   // 旧 GUI のフォント名の、Windows での代わり。旧 GUI（VSTGUI）は Windows でも同じ名前を指定していたが、
   // Monaco などは Windows に無い。見つからないとラベルのフォントになるので、似た等幅のフォントにする
-  // sizeRatio には、代わりのフォントの字を元のフォントと同じくらいの大きさにするための倍率を返す
-  // （Consolas は同じ em でも Monaco より字幅（0.55 em と 0.60 em）も字の高さも 1 割ほど小さい）
+  // sizeRatio には、代わりのフォントの字を元のフォントと同じくらいの大きさにするための倍率を返す。
+  // Monaco の代わりは Lucida Console（デザインが近く、字幅 0.60 em・字の高さもほぼ同じ。Consolas は 1 割ほど小さく細い）
   std::string SubstituteFamily(const std::string& family, float& sizeRatio)
   {
     sizeRatio = 1.f;
 #ifdef OS_WIN
-    if (family == "Monaco") { sizeRatio = 1.1f; return "Consolas"; }
+    if (family == "Monaco") return "Lucida Console";
     if (family == "Courier") return "Courier New";
 #endif
     return family;
@@ -402,6 +402,16 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
       else if (d.id == kAudioUnitCustomProperty_SongPlayerCodeVer)
         attach(new C700StringLabel(r.GetVShifted(-2.f), [host]() { return PlayerCodeStatus(host); }, text));
       // kControlXMSNESText: 旧 GUI でも内容を作る処理（C700Edit::UpdateXMSNESText）が無効なので作らない
+      continue;
+    }
+
+    if (d.kind_sig == 'appl' && d.kind == 'sepa')
+    {
+      // 区切り線（旧 GUI の CSeparatorLine。高さの中ほどに 1 ピクセルの線を引く）
+      const float y = std::floor(r.T + r.H() / 2.f) + 0.5f;
+      attach(new ILambdaControl(r, [y](ILambdaControl*, IGraphics& g, IRECT& rect) {
+        g.DrawLine(IColor(255, 96, 96, 96), rect.L, y, rect.R, y);
+      }, DEFAULT_ANIMATION_DURATION, false, false, kNoParameter, true));
       continue;
     }
 

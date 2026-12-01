@@ -44,7 +44,7 @@ cmake --build iplug\build-win --config Release
 - `setup.ps1` は `setup.sh` と同じことをする。SDK へのリンクは、管理者権限の要らないディレクトリのジャンクションで作る。
 - エンジンの Windows 用の部分は旧 vc2015 のプロジェクトと同じ: ピッチ検出は `noveclib/czt.cpp`・`fft.cpp`、旧プレフィックスヘッダが補っていた `windows.h` とエンディアン変換のマクロは `engine_prefix.h`、USB と波形ファイルのために `setupapi`・`winusb`・`winmm` をリンクする。
 - 画像は `resources/main.rc` でモジュールに埋め込む（`graphics/` の画像を足したら、ここにも足す）。
-- フォント: Monaco は Windows に無いので Consolas、Courier は Courier New を使う（`C700UI.cpp` の `SubstituteFamily`）。文字の大きさの補正は、TrueType の hhea・head の値から求める。Consolas は同じ大きさでも Monaco より字が 1 割ほど小さいので、1.1 倍にする。
+- フォント: Monaco は Windows に無いので、デザインと字の大きさが近い Lucida Console、Courier は Courier New を使う（`C700UI.cpp` の `SubstituteFamily`）。文字の大きさの補正は、TrueType の hhea・head の値から求める。
 - ソースの文字コード: MSVC は BOM の無いファイルを Shift_JIS として読むので、日本語のコメントがある UTF-8 のファイルには BOM を付ける（付けないと、コメントの最後の字が改行を巻き込んで次の行が消えることがある）。
 
 ## ファイル
