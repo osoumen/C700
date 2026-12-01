@@ -50,6 +50,11 @@ C700Art MakeSliderThumbArt();   // sliderThumb.png: スライダーのつまみ
 C700Art MakeCheckBoxArt();      // bt_check.png: チェックボックス（オフ・オン）
 C700Art MakeRockerArt();        // rocker_sw.png: 上下の矢印（上が押された・押されていない・下が押された）
 
+// 文字を (x, baseline) から左揃えで描く（背景の「C700」のロゴ用）。fontID のフォントの大きさの補正 emScale を掛ける。
+// maxW より幅が広ければ横に縮める。shadowAlpha > 0 なら、1 ピクセル下にぼかした黒い影を付ける
+void DrawArtTextAt(IGraphics& g, const char* fontID, float emScale, const char* str, float size, const IColor& color,
+                   float x, float baseline, float maxW, const IBlend* blend, float shadowAlpha = 0.f);
+
 // 表の画像名（ControlInstances の title）の代わりの絵。置き換えていない画像なら IsValid() でない絵を返す
 C700Art MakeArtForImage(const char* title, int frames);
 

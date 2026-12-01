@@ -267,6 +267,33 @@ namespace
   }
 } // namespace
 
+void DrawArtTextAt(IGraphics& g, const char* fontID, float emScale, const char* str, float size, const IColor& color,
+                   float x, float baseline, float maxW, const IBlend* blend, float shadowAlpha)
+{
+  if (!fontID || !str)
+    return;
+  NVGcontext* vg = VG(g);
+  nvgSave(vg);
+  nvgFontFace(vg, fontID);
+  nvgFontSize(vg, size * emScale);
+  nvgFontBlur(vg, 0.f);
+  nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE);
+  const float width = nvgTextBounds(vg, 0.f, 0.f, str, nullptr, nullptr);
+  nvgTranslate(vg, x, baseline);
+  if (maxW > 0.f && width > maxW)
+    nvgScale(vg, maxW / width, 1.f);
+  if (shadowAlpha > 0.f)
+  {
+    nvgFontBlur(vg, 1.f);
+    nvgFillColor(vg, ToNVG(COLOR_BLACK, blend, shadowAlpha));
+    nvgText(vg, 0.f, 1.f, str, nullptr);
+    nvgFontBlur(vg, 0.f);
+  }
+  nvgFillColor(vg, ToNVG(color, blend));
+  nvgText(vg, 0.f, 0.f, str, nullptr);
+  nvgRestore(vg);
+}
+
 void SetArtFont(const char* fontID, float emScale)
 {
   sFontID = fontID ? fontID : "";

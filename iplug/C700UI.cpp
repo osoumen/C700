@@ -621,9 +621,22 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
   ctx.host = host;
 
   // 画像が読めないまま描くとホストごと落ちる（IGraphicsNanoVG::DrawBitmap）ので、読めなかった部品は作らない
+  // 背景。左上の「C700」のロゴは背景の画像に入っていて、高解像度の画面ではぼやけるので、
+  // 右隣の無地の部分 (40, 0) で覆ってから、文字として描き直す（Arial Black、字の高さ 9 ピクセル、影付き）
   const IBitmap background = g->LoadBitmap("AUBackground.png");
   if (background.IsValid())
-    g->AttachControl(new IBitmapControl(g->GetBounds(), background));
+  {
+    // フォント ID は文字列として持つ（UseFont が返すのは ctx.fonts の中を指すポインタで、GUI を作り終えると無効になる）
+    const std::string logoFont = UseFont(g, ctx.fonts, "Arial Black");
+    const float logoScale = gFontScale.count(logoFont) ? gFontScale[logoFont] : 1.f;
+    auto* bg = new ILambdaControl(g->GetBounds(), [background, logoFont, logoScale](ILambdaControl* c, IGraphics& g, IRECT& r) {
+      const IBlend blend = c->GetBlend();
+      g.DrawBitmap(background, r, 1, &blend);
+      g.DrawBitmap(background, IRECT(0.f, 0.f, 37.f, 15.f), 40, 0, &blend);
+      DrawArtTextAt(g, logoFont.c_str(), logoScale, "C700", 12.5f, COLOR_BLACK, 0.f, 11.f, 34.5f, &blend, 0.35f);
+    }, DEFAULT_ANIMATION_DURATION, false, false, kNoParameter, true);
+    g->AttachControl(bg);
+  }
 
   // 部品の絵は、高解像度の画面でも鮮明になるようにコードで描く（旧 GUI の knobBack.png などの代わり）
   SetArtFont(kLabelFontID, gFontScale[kLabelFontID]);
