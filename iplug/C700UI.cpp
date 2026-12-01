@@ -97,8 +97,11 @@ namespace
   // フォントを読み込むときにこの比を求めておき、文字の大きさに掛ける（iPlug2 の Skia の描画と同じ補正）
   std::map<std::string, float> gFontScale;
 
-  float MeasureFontScale(const char* family, ETextStyle style)
+  // vshift には、字（数字の 0）が上下の中央に来るための縦位置の補正（文字の大きさ IText::mSize に対する比）を返す。
+  // Windows だけで求める（Mac の Monaco や Arial はずれがほとんど無いので補正しない）
+  float MeasureFontScale(const char* family, ETextStyle style, float& vshift)
   {
+    vshift = 0.f;
 #ifdef OS_MAC
     CFStringRef fam = CFStringCreateWithCString(NULL, family, kCFStringEncodingUTF8);
     CFStringRef sty = CFStringCreateWithCString(NULL, style == ETextStyle::Bold ? "Bold" : (style == ETextStyle::Italic ? "Italic" : "Regular"), kCFStringEncodingUTF8);
@@ -130,7 +133,20 @@ namespace
       const int ascender = be16(hhea + 4), descender = be16(hhea + 6);
       const int unitsPerEm = (head[18] << 8) | head[19];
       if (unitsPerEm > 0 && ascender - descender > 0)
+      {
         scale = (float)(ascender - descender) / (float)unitsPerEm;
+        // 字の上端（em = 1000 ピクセルの GDI のフォントでの、ベースラインからの高さ）
+        GLYPHMETRICS gm = {};
+        const MAT2 identity = { {0, 1}, {0, 0}, {0, 0}, {0, 1} };
+        if (GetGlyphOutlineW(hdc, L'0', GGO_METRICS, &gm, 0, NULL, &identity) != GDI_ERROR && gm.gmptGlyphOrigin.y > 0)
+        {
+          // NanoVG が中央に置くのは、ベースラインから (ascender + descender) / 2 の高さ。字の中央はその上 glyphTop / 2。
+          // 差（em 単位）を、文字の大きさ（= em × scale）に対する比にする
+          const float glyphTop = gm.gmptGlyphOrigin.y / 1000.f;
+          const float center = (float)(ascender + descender) / 2.f / (float)unitsPerEm;
+          vshift = (glyphTop / 2.f - center) / scale;
+        }
+      }
     }
     SelectObject(hdc, old);
     DeleteObject(font);
@@ -172,7 +188,10 @@ namespace
     family = SubstituteFamily(family, sizeRatio);
     if (!PlatformFontExists(family.c_str(), style) || !g->LoadFont(name, family.c_str(), style))
       return kLabelFontID;
-    gFontScale[name] = MeasureFontScale(family.c_str(), style) * sizeRatio;
+    float vshift;
+    gFontScale[name] = MeasureFontScale(family.c_str(), style, vshift) * sizeRatio;
+    if (vshift != 0.f)
+      TextVShiftTable()[name] = vshift / sizeRatio;
     return loaded.insert(name).first->c_str();
   }
 
@@ -590,7 +609,8 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
 {
   g->EnableMouseOver(false);
   g->LoadFont(kLabelFontID, "Arial", ETextStyle::Bold);
-  gFontScale[kLabelFontID] = MeasureFontScale("Arial", ETextStyle::Bold);
+  float labelVShift;   // ラベル（Arial）はずれがほとんど無いので補正しない
+  gFontScale[kLabelFontID] = MeasureFontScale("Arial", ETextStyle::Bold, labelVShift);
 
   BuildContext ctx;
   ctx.g = g;

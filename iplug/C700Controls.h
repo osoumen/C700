@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <functional>
 #include <limits>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,17 @@ static const IColor kValueTextColor(255, 180, 248, 255); // 数値の表示と�
 
 // 旧 GUI の矩形（x, y, w, h）を IRECT にする
 inline IRECT RectXYWH(int x, int y, int w, int h) { return IRECT((float)x, (float)y, (float)(x + w), (float)(y + h)); }
+
+// フォントごとの文字の縦位置の補正（文字の大きさ IText::mSize に対する比。下向きが正）。
+// NanoVG は文字を、フォントの ascender から descender までの中央で上下の中央揃えにするので、
+// この幅が字（数字）に対して上下に偏ったフォントでは字がずれる。C700UI がフォントを読み込むときに値を入れる（Windows だけ）
+inline std::map<std::string, float>& TextVShiftTable() { static std::map<std::string, float> table; return table; }
+inline IRECT TextRect(const IText& text, const IRECT& r)
+{
+  const auto& table = TextVShiftTable();
+  auto it = table.find(text.mFont);
+  return it == table.end() ? r : r.GetVShifted(it->second * text.mSize);
+}
 
 // ---------------------------------------------------------------------------
 // 部品の値（0〜1）と実際の値の変換
@@ -210,7 +222,7 @@ public:
     if (mColorFunc)
       text.mFGColor = mColorFunc(v);
     g.FillRect(COLOR_BLACK, mRECT, &mBlend);   // VSTGUI の CParamDisplay と同じく黒い背景
-    g.DrawText(text, str, mRECT, &mBlend);
+    g.DrawText(text, str, TextRect(text, mRECT), &mBlend);
   }
 
   // ホストへの編集開始・終了の通知は、マウスの押下・解放時に IGraphics が行う
@@ -251,7 +263,7 @@ public:
     char str[64];
     FormatValue(str, sizeof(str));
     g.FillRect(COLOR_BLACK, mRECT, &mBlend);   // VSTGUI の CTextEdit と同じく黒い背景
-    g.DrawText(mText, str, mRECT, &mBlend);
+    g.DrawText(mText, str, TextRect(mText, mRECT), &mBlend);
   }
 
   void OnMouseDown(float x, float y, const IMouseMod& mod) override
@@ -315,7 +327,7 @@ public:
   void Draw(IGraphics& g) override
   {
     g.FillRect(COLOR_BLACK, mRECT, &mBlend);   // VSTGUI の CTextEdit と同じく黒い背景
-    g.DrawText(mText, mString.c_str(), mRECT, &mBlend);
+    g.DrawText(mText, mString.c_str(), TextRect(mText, mRECT), &mBlend);
   }
 
   void OnMouseDown(float x, float y, const IMouseMod& mod) override
@@ -351,7 +363,7 @@ public:
     const IRECT box(mRECT.L, mRECT.T, mRECT.L + mBitmap.W(), mRECT.T + mBitmap.FH());
     g.DrawBitmap(mBitmap, box, GetValue() > 0.5 ? 2 : 1, &mBlend);
     const IRECT labelRect(mRECT.L + mBitmap.W(), mRECT.T, mRECT.R, mRECT.B);
-    g.DrawText(mText, mLabel.c_str(), labelRect, &mBlend);
+    g.DrawText(mText, mLabel.c_str(), TextRect(mText, labelRect), &mBlend);
   }
 
   void OnMouseDown(float x, float y, const IMouseMod& mod) override
@@ -548,7 +560,7 @@ public:
       g.DrawRoundRect(COLOR_BLACK, r, 5.f, &mBlend);
       text.mFGColor = COLOR_BLACK;
     }
-    g.DrawText(text, mLabel.c_str(), mRECT, &mBlend);
+    g.DrawText(text, mLabel.c_str(), TextRect(text, mRECT), &mBlend);
   }
 
   void OnMouseDown(float x, float y, const IMouseMod& mod) override
@@ -595,7 +607,7 @@ public:
     return IControl::IsDirty();
   }
 
-  void Draw(IGraphics& g) override { g.DrawText(mText, mString.c_str(), mRECT, &mBlend); }
+  void Draw(IGraphics& g) override { g.DrawText(mText, mString.c_str(), TextRect(mText, mRECT), &mBlend); }
 
 private:
   std::function<std::string()> mGetter;
@@ -844,7 +856,7 @@ public:
     g.FillRect(COLOR_BLACK, mRECT, &mBlend);
     const int idx = CurrentIndex();
     if (idx >= 0 && idx < (int)mItems.size())
-      g.DrawText(mText, mItems[idx].c_str(), mRECT, &mBlend);
+      g.DrawText(mText, mItems[idx].c_str(), TextRect(mText, mRECT), &mBlend);
   }
 
   void OnMouseDown(float x, float y, const IMouseMod& mod) override
