@@ -55,13 +55,14 @@ cmake --build iplug\build-win --config Release
 - `engine_prefix.h`、`compat/vstgui.h`: 旧ビルドのプレフィックスヘッダ（`vstgui.h` 経由）が補っていたマクロとヘッダの代わり。
 - 旧 AU 版と同じく、AU 版だけエンジンを `AU=1` でコンパイルする（旧 ClassInfo の辞書を読むため）。
 - `C700UI.cpp`: GUI の組み立て。旧 GUI と同じ表（`ControlInstacnesDefs.h` の `sCntl[]`、`RecordingViewCntls.h` の `sRecordingViewCntls[]`）と画像（`graphics/*.png`）から部品を作る。録音設定の画面とヘルプの画面は、部品のグループとして作って出し入れする。
+- `C700Art.h` / `C700Art.cpp`: 部品の絵。旧 GUI の部品の画像（ノブ、スライダーのつまみ、チェックボックス、上下の矢印、トラック番号、バンク、画像の押しボタン、Velocity Curve など）と同じ形と色を、コードで描く（高解像度の画面でも鮮明にするため）。置き換えていない画像は、画像をそのまま描く。
 - `C700Controls.h`: GUI の部品。旧 GUI の自作部品（`MyKnob`、`MySlider`、`MyParamDisplay`、`MyTextEdit`、`WaveView` など）と同じ見た目と操作。部品はパラメータ（iPlug2 のパラメータ）にもプロパティ（`PropertyBound`）にもつなげる。
 - `C700UIHost.h`: GUI からエンジンを使うためのインターフェース（旧 GUI の `EfxAccess` の代わり）。`C700Plugin` が実装する。UI スレッドからカーネルを直接呼ぶ。カーネル側の変化は、部品が描画のたびに値を読み直して反映する。
 - `C700FileOps.cpp/h`: 音色の読み込み・書き出しと、波形からの自動計算。旧 GUI の `C700GUI` から移した処理。
 
 ## GUI
 
-- 画面の大きさ、部品の位置、画像は旧 GUI と同じ。表の ID で、部品のつなぎ先（パラメータ、プロパティ、コマンド）が決まる。
+- 画面の大きさ、部品の位置、見た目は旧 GUI と同じ。部品の画像は `C700Art.cpp` がコードで描き、背景（`AUBackground.png`）、ヘルプ（`help.png`）、プレイヤーコードの案内（`firstopen.png`）だけ画像を使う（高解像度の画面では拡大して描く）。表の ID で、部品のつなぎ先（パラメータ、プロパティ、コマンド）が決まる。
 - フォントはシステムのものを名前で読み込む（Arial、Monaco など）。IGraphics の NanoVG の描画は文字の大きさを「アセンダからディセンダまでの高さ」として扱うので、旧 GUI（CoreText のポイント）と同じ大きさになるよう、フォントごとに比率を掛けている（`C700UI.cpp` の `Text()`）。
 - iPlug2 は macOS で、`config.h` の `BUNDLE_DOMAIN.BUNDLE_MFR.<形式>.BUNDLE_NAME` のバンドル ID で自分のバンドルを探して画像を読む。`resources/*-Info.plist` の `CFBundleIdentifier` と一致させること。
 - 旧 GUI でも無効だった XMSNES 用の文字列と、その Copy ボタンの動作は作っていない。
@@ -104,7 +105,7 @@ Cubase などは、VST3 のクラス ID が VST2 版から決まる値のとき�
 
 ## 未確認・未対応
 
-- Retina 用の画像（今は 1 倍の画像を拡大して使う）
+- 高解像度の画面で、背景の画像（左上の「C700」の文字を含む）とヘルプの画像は拡大して描くのでぼやける
 - Windows の数値の文字（Lucida Console）が Mac の Monaco より細く見える。Retina 対応のあとで見直す
 - VST3: 各 DAW で MIDI のプログラムチェンジが届くか（Steinberg の validator と、SDK のホスト用クラスで作ったテストでは確認済み）、Cubase での VST2 からの自動置き換え（クラス ID と状態の読み込みは、SDK のホスト用クラスで作ったテストで確認済み）
 - カーネルがパラメータを変えたときのホストへの通知（編集中のプログラムや EQ を GUI で変えたとき）が、各 DAW で実際に届くか

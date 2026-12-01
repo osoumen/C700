@@ -314,17 +314,21 @@ struct BuildContext
   IGraphics* g = nullptr;
   C700UIHost* host = nullptr;
   std::set<std::string> fonts;
-  IBitmap knobBack, sliderThumb, checkBox, rocker;
+  C700Art knobBack, sliderThumb, checkBox, rocker;   // 部品の絵（C700Art.cpp）
   std::function<bool()> preemphasis;            // Preemphasis のチェックボックスの状態
   std::shared_ptr<IControl*> preemphasisRef;    // Preemphasis のチェックボックス
   std::function<void(bool)> showRecorder;       // 録音設定の画面を出す・閉じる
   std::function<void()> showHelp;               // ヘルプの画面を出す
 
-  IBitmap LoadTitleBitmap(const char* title, int states)
+  // 表の画像名の絵。コードで描く絵（C700Art.cpp）があればそれを、無ければ graphics/ の画像を使う
+  C700Art LoadTitleBitmap(const char* title, int states)
   {
+    C700Art art = MakeArtForImage(title, states);
+    if (art.IsValid())
+      return art;
     char name[300];
     snprintf(name, sizeof(name), "%s.png", title);
-    return g->LoadBitmap(name, states);
+    return C700Art::FromBitmap(g->LoadBitmap(name, states));
   }
 };
 
@@ -456,14 +460,14 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
       if (d.id >= kControlBankDBtn && d.id <= kControlBankABtn && d.kind == 'bttn')
       {
         // バンクの選択（D, C, B, A の順）
-        const IBitmap bitmap = ctx.LoadTitleBitmap(d.title, 2);
+        const C700Art bitmap = ctx.LoadTitleBitmap(d.title, 2);
         if (bitmap.IsValid())
           attach(new C700RadioButton(r, bitmap, host, kAudioUnitCustomProperty_Bank, 3 - (d.id - kControlBankDBtn)));
       }
       else if (d.id >= kControlSelectTrack16 && d.id <= kControlSelectTrack1 && d.kind == 'bttn')
       {
         // 編集するチャンネルの選択（16, 15, ... 1 の順）
-        const IBitmap bitmap = ctx.LoadTitleBitmap(d.title, 2);
+        const C700Art bitmap = ctx.LoadTitleBitmap(d.title, 2);
         if (bitmap.IsValid())
           attach(new C700RadioButton(r, bitmap, host, kAudioUnitCustomProperty_EditingChannel, 15 - (d.id - kControlSelectTrack16)));
       }
@@ -478,7 +482,7 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
       else if (d.kind == 'push' && d.kind_sig == 'airy')
       {
         // 画像の押しボタン（読み込み・保存など）
-        const IBitmap bitmap = ctx.LoadTitleBitmap(d.title, 2);
+        const C700Art bitmap = ctx.LoadTitleBitmap(d.title, 2);
         std::function<void(IControl*)> action = MakeCommand(d.id, host, ctx.preemphasis);
         if (bitmap.IsValid())
           attach(new C700KickButton(r, bitmap, action));
@@ -575,7 +579,7 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
         }
         case 'hzsw':
         {
-          const IBitmap bitmap = ctx.LoadTitleBitmap(d.title, d.maximum - d.minimum + 1);
+          const C700Art bitmap = ctx.LoadTitleBitmap(d.title, d.maximum - d.minimum + 1);
           if (bitmap.IsValid())
             attach(Create<C700HorizontalSwitch>(b, r, bitmap));
           break;
@@ -583,7 +587,7 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
         case 'valp':
         {
           // 画像の切り替え表示（発音中のトラック、実機の接続状態）。プロパティのみ
-          const IBitmap bitmap = ctx.LoadTitleBitmap(d.title, 2);
+          const C700Art bitmap = ctx.LoadTitleBitmap(d.title, 2);
           if (bitmap.IsValid() && b.isProperty)
           {
             auto* c = new PropertyBound<C700MovieBitmap>(b.access, r, bitmap);
@@ -621,10 +625,12 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
   if (background.IsValid())
     g->AttachControl(new IBitmapControl(g->GetBounds(), background));
 
-  ctx.knobBack = g->LoadBitmap("knobBack.png");
-  ctx.sliderThumb = g->LoadBitmap("sliderThumb.png");
-  ctx.checkBox = g->LoadBitmap("bt_check.png", 2);
-  ctx.rocker = g->LoadBitmap("rocker_sw.png", 3);
+  // 部品の絵は、高解像度の画面でも鮮明になるようにコードで描く（旧 GUI の knobBack.png などの代わり）
+  SetArtFont(kLabelFontID, gFontScale[kLabelFontID]);
+  ctx.knobBack = MakeKnobArt();
+  ctx.sliderThumb = MakeSliderThumbArt();
+  ctx.checkBox = MakeCheckBoxArt();
+  ctx.rocker = MakeRockerArt();
 
   // Preemphasis のチェックボックス。プロパティではなく GUI だけの状態で、波形ファイルを読み込むときに使う
   // （旧 GUI の C700GUI::IsPreemphasisOn）。部品を作り終えたあとも使うので、ボタンへのポインタを共有する

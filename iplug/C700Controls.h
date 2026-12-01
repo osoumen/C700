@@ -11,6 +11,7 @@
 #include "IControl.h"
 #include "IControls.h"
 #include "C700UIHost.h"
+#include "C700Art.h"
 #include "C700Properties.h"
 #include "brrcodec.h"
 
@@ -138,17 +139,17 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// ノブ（CMyKnob）: 背景画像の上に、中心から針を描く。
+// ノブ（CMyKnob）: 背景の絵の上に、中心から針を描く。
 // VSTGUI の CKnob と同じく、値 0 で 225 度（左下）、値 1 で -45 度（右下）。時計回りに 270 度。
 class C700Knob : public IKnobControlBase, public C700Range
 {
 public:
-  C700Knob(const IRECT& bounds, int paramIdx, const IBitmap& background)
+  C700Knob(const IRECT& bounds, int paramIdx, const C700Art& background)
   : IKnobControlBase(bounds, paramIdx), mBackground(background) {}
 
   void Draw(IGraphics& g) override
   {
-    g.DrawBitmap(mBackground, mRECT, 0, &mBlend);
+    mBackground.Draw(g, mRECT, 0, &mBlend);
     const float startAngle = 5.f * PI / 4.f;
     const float rangeAngle = -3.f * PI / 2.f;
     const float alpha = startAngle + (float)GetValue() * rangeAngle;
@@ -161,16 +162,18 @@ public:
   }
 
 private:
-  IBitmap mBackground;
+  C700Art mBackground;
 };
 
 // ---------------------------------------------------------------------------
-// スライダー（CMySlider）: 中心線を描いてから、つまみの画像を描く。
-class C700Slider : public IBSliderControl, public C700Range
+// スライダー（CMySlider）: 中心線を描いてから、つまみの絵を描く。
+// つまみの位置とマウスの扱いは iPlug2 の IBSliderControl（画像のつまみのスライダー）と同じ
+class C700Slider : public ISliderControlBase, public C700Range
 {
 public:
-  C700Slider(const IRECT& bounds, int paramIdx, const IBitmap& handle, EDirection dir, bool integerOnly)
-  : IBSliderControl(bounds, handle, IBitmap(), paramIdx, dir), mIntegerOnly(integerOnly) {}
+  C700Slider(const IRECT& bounds, int paramIdx, const C700Art& handle, EDirection dir, bool integerOnly)
+  : ISliderControlBase(bounds, paramIdx, dir, DEFAULT_GEARING, dir == EDirection::Vertical ? handle.h : handle.w)
+  , mHandle(handle), mIntegerOnly(integerOnly) {}
 
   void Draw(IGraphics& g) override
   {
@@ -178,7 +181,16 @@ public:
       g.DrawLine(kHandleColor, mRECT.MW(), mRECT.T, mRECT.MW(), mRECT.B, &mBlend, 2.f);
     else
       g.DrawLine(kHandleColor, mRECT.L, mRECT.MH(), mRECT.R, mRECT.MH(), &mBlend, 2.f);
-    IBSliderControl::Draw(g);
+    mHandle.Draw(g, HandleBounds(), 0, &mBlend);
+  }
+
+  void OnResize() override
+  {
+    if (mDirection == EDirection::Vertical)
+      mTrackBounds = mRECT.GetMidHPadded(mHandle.w / 2.f);
+    else
+      mTrackBounds = mRECT.GetMidVPadded(mHandle.h / 2.f);
+    SetDirty(false);
   }
 
   // 旧 GUI と同じく、スライダーで設定できるのは整数値だけにする（C700GUI::valueChanged で (int) に切り捨てていた）。
@@ -187,10 +199,22 @@ public:
   {
     if (triggerAction && mIntegerOnly)
       SetValue(ToNorm((double)(int)ToReal(GetValue())));
-    IBSliderControl::SetDirty(triggerAction, valIdx);
+    ISliderControlBase::SetDirty(triggerAction, valIdx);
   }
 
 private:
+  IRECT HandleBounds() const
+  {
+    IRECT r(mTrackBounds.L, mTrackBounds.T, mTrackBounds.L + mHandle.w, mTrackBounds.T + mHandle.h);
+    const float v = (float)GetValue();
+    if (mDirection == EDirection::Vertical)
+      r.Translate(0.f, (1.f - v) * (mTrackBounds.H() - mHandle.h));
+    else
+      r.Translate(v * (mTrackBounds.W() - mHandle.w), 0.f);
+    return r;
+  }
+
+  C700Art mHandle;
   bool mIntegerOnly;
 };
 
@@ -348,11 +372,11 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// ラベル付きのオン/オフボタン（CLabelOnOffButton）: 2 状態の画像（縦に並ぶ）と、その右に文字。
+// ラベル付きのオン/オフボタン（CLabelOnOffButton）: 2 状態の絵（チェックボックス）と、その右に文字。
 class C700LabelOnOffButton : public IControl, public C700Range
 {
 public:
-  C700LabelOnOffButton(const IRECT& bounds, int paramIdx, const IBitmap& bitmap, const char* label, const IText& text)
+  C700LabelOnOffButton(const IRECT& bounds, int paramIdx, const C700Art& bitmap, const char* label, const IText& text)
   : IControl(bounds, paramIdx), mBitmap(bitmap), mLabel(label ? label : "")
   {
     mText = text;
@@ -360,9 +384,9 @@ public:
 
   void Draw(IGraphics& g) override
   {
-    const IRECT box(mRECT.L, mRECT.T, mRECT.L + mBitmap.W(), mRECT.T + mBitmap.FH());
-    g.DrawBitmap(mBitmap, box, GetValue() > 0.5 ? 2 : 1, &mBlend);
-    const IRECT labelRect(mRECT.L + mBitmap.W(), mRECT.T, mRECT.R, mRECT.B);
+    const IRECT box(mRECT.L, mRECT.T, mRECT.L + mBitmap.w, mRECT.T + mBitmap.h);
+    mBitmap.Draw(g, box, GetValue() > 0.5 ? 1 : 0, &mBlend);
+    const IRECT labelRect(mRECT.L + mBitmap.w, mRECT.T, mRECT.R, mRECT.B);
     g.DrawText(mText, mLabel.c_str(), TextRect(mText, labelRect), &mBlend);
   }
 
@@ -373,23 +397,23 @@ public:
   }
 
 private:
-  IBitmap mBitmap;
+  C700Art mBitmap;
   std::string mLabel;
 };
 
 // ---------------------------------------------------------------------------
-// 横方向の切り替え（CHorizontalSwitch）: N 状態の画像（縦に並ぶ）。クリックした横位置で状態を選ぶ。
+// 横方向の切り替え（CHorizontalSwitch）: N 状態の絵。クリックした横位置で状態を選ぶ。
 class C700HorizontalSwitch : public IControl, public C700Range
 {
 public:
-  C700HorizontalSwitch(const IRECT& bounds, int paramIdx, const IBitmap& bitmap)
+  C700HorizontalSwitch(const IRECT& bounds, int paramIdx, const C700Art& bitmap)
   : IControl(bounds, paramIdx), mBitmap(bitmap) {}
 
   void Draw(IGraphics& g) override
   {
     const int n = mBitmap.N();
     const int state = n > 1 ? (int)std::lround(GetValue() * (n - 1)) : 0;
-    g.DrawBitmap(mBitmap, mRECT, state + 1, &mBlend);
+    mBitmap.Draw(g, mRECT, state, &mBlend);
   }
 
   void OnMouseDown(float x, float y, const IMouseMod& mod) override { Select(x); }
@@ -407,16 +431,16 @@ private:
     SetDirty(true);
   }
 
-  IBitmap mBitmap;
+  C700Art mBitmap;
 };
 
 // ---------------------------------------------------------------------------
-// 画像の切り替え表示（CMovieBitmap）: N 状態の画像（縦に並ぶ）を値に応じて表示する。操作はできない。
+// 画像の切り替え表示（CMovieBitmap）: N 状態の絵を値に応じて表示する。操作はできない。
 // 発音中のトラックの表示、実機の接続状態の表示に使う
 class C700MovieBitmap : public IControl, public C700Range
 {
 public:
-  C700MovieBitmap(const IRECT& bounds, const IBitmap& bitmap)
+  C700MovieBitmap(const IRECT& bounds, const C700Art& bitmap)
   : IControl(bounds), mBitmap(bitmap)
   {
     SetIgnoreMouse(true);
@@ -426,11 +450,11 @@ public:
   {
     const int n = mBitmap.N();
     const int state = n > 1 ? (int)std::lround(GetValue() * (n - 1)) : 0;
-    g.DrawBitmap(mBitmap, mRECT, state + 1, &mBlend);
+    mBitmap.Draw(g, mRECT, state, &mBlend);
   }
 
 private:
-  IBitmap mBitmap;
+  C700Art mBitmap;
 };
 
 // ---------------------------------------------------------------------------
@@ -439,7 +463,7 @@ private:
 class C700RadioButton : public IControl
 {
 public:
-  C700RadioButton(const IRECT& bounds, const IBitmap& bitmap, C700UIHost* host, int propId, int myValue)
+  C700RadioButton(const IRECT& bounds, const C700Art& bitmap, C700UIHost* host, int propId, int myValue)
   : IControl(bounds), mBitmap(bitmap), mHost(host), mPropId(propId), mMyValue(myValue) {}
 
   bool IsDirty() override
@@ -453,7 +477,7 @@ public:
     return IControl::IsDirty();
   }
 
-  void Draw(IGraphics& g) override { g.DrawBitmap(mBitmap, mRECT, mOn ? 2 : 1, &mBlend); }
+  void Draw(IGraphics& g) override { mBitmap.Draw(g, mRECT, mOn ? 1 : 0, &mBlend); }
 
   void OnMouseDown(float x, float y, const IMouseMod& mod) override
   {
@@ -461,7 +485,7 @@ public:
   }
 
 private:
-  IBitmap mBitmap;
+  C700Art mBitmap;
   C700UIHost* mHost;
   int mPropId;
   int mMyValue;
@@ -469,18 +493,18 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// 上下の矢印（CRockerSwitch）: 3 状態の画像（上が押された・押されていない・下が押された）。
+// 上下の矢印（CRockerSwitch）: 3 状態の絵（上が押された・押されていない・下が押された）。
 // 上半分を押すと +1、下半分を押すと -1 で onStep を呼ぶ
 class C700Rocker : public IControl
 {
 public:
-  C700Rocker(const IRECT& bounds, const IBitmap& bitmap, std::function<void(int)> onStep)
+  C700Rocker(const IRECT& bounds, const C700Art& bitmap, std::function<void(int)> onStep)
   : IControl(bounds), mBitmap(bitmap), mOnStep(onStep) {}
 
   void Draw(IGraphics& g) override
   {
-    const int frame = mPressed > 0 ? 1 : (mPressed < 0 ? 3 : 2);
-    g.DrawBitmap(mBitmap, mRECT, frame, &mBlend);
+    const int frame = mPressed > 0 ? 0 : (mPressed < 0 ? 2 : 1);
+    mBitmap.Draw(g, mRECT, frame, &mBlend);
   }
 
   void OnMouseDown(float x, float y, const IMouseMod& mod) override
@@ -498,20 +522,20 @@ public:
   }
 
 private:
-  IBitmap mBitmap;
+  C700Art mBitmap;
   std::function<void(int)> mOnStep;
   int mPressed = 0;
 };
 
 // ---------------------------------------------------------------------------
-// 押しボタン（CKickButton）: 2 状態の画像（縦に並ぶ。押されていない・押された）。離したときに onPush を呼ぶ
+// 押しボタン（CKickButton）: 2 状態の絵（押されていない・押された）。離したときに onPush を呼ぶ
 class C700KickButton : public IControl
 {
 public:
-  C700KickButton(const IRECT& bounds, const IBitmap& bitmap, std::function<void(IControl*)> onPush)
+  C700KickButton(const IRECT& bounds, const C700Art& bitmap, std::function<void(IControl*)> onPush)
   : IControl(bounds), mBitmap(bitmap), mOnPush(onPush) {}
 
-  void Draw(IGraphics& g) override { g.DrawBitmap(mBitmap, mRECT, mPressed ? 2 : 1, &mBlend); }
+  void Draw(IGraphics& g) override { mBitmap.Draw(g, mRECT, mPressed ? 1 : 0, &mBlend); }
 
   void OnMouseDown(float x, float y, const IMouseMod& mod) override
   {
@@ -529,7 +553,7 @@ public:
   }
 
 private:
-  IBitmap mBitmap;
+  C700Art mBitmap;
   std::function<void(IControl*)> mOnPush;
   bool mPressed = false;
 };
