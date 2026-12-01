@@ -466,7 +466,9 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
           float fontSize = 9, cr = 0, cg = 0, cb = 0, hb, vb, mul = 1;
           sscanf(d.title, "%99s %f %f %f %f %f %f %f %99s", fontName, &fontSize, &cr, &cg, &cb, &hb, &vb, &mul, unit);
           const IColor color(255, (int)cr, (int)cg, (int)cb);
-          IText text = Text(fontSize, color, UseFont(g, ctx.fonts, fontName), ToAlign(d.fontalign));
+          // 旧 GUI は数値の表示に表の文字揃えを設定していなかった（makeControlFrom）ので、
+          // CParamDisplay の既定の中央揃えになる（使用 RAM は表では右揃えだが、実際は中央）
+          IText text = Text(fontSize, color, UseFont(g, ctx.fonts, fontName), EAlign::Center);
           C700ParamDisplay* disp = Create<C700ParamDisplay>(b, r, text, mul, unit);
           if (b.isProperty && b.access.propId == kAudioUnitCustomProperty_TotalRAM)
           {
