@@ -667,7 +667,13 @@ class C700ImageLink : public IControl
 public:
   C700ImageLink(const IRECT& bounds, const IBitmap& bitmap, const char* url,
                 std::function<void(const char*)> onDrop, std::function<bool()> visible)
-  : IControl(bounds), mBitmap(bitmap), mURL(url ? url : ""), mOnDrop(onDrop), mVisible(visible) {}
+  : IControl(bounds), mBitmap(bitmap), mURL(url ? url : ""), mOnDrop(onDrop), mVisible(visible)
+  {
+    // 最初は出していない状態（mShown = false）なので、マウスも受け付けない状態に揃える。
+    // 揃えていないと、プレイヤーコードが最初から読み込まれている（ずっと出さない）とき、
+    // 見えないこの部品が録音設定の画面のクリックを受け取ってしまう（OK ボタンの行以外が反応しなくなる）
+    SetIgnoreMouse(true);
+  }
 
   bool IsDirty() override
   {

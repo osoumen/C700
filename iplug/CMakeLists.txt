@@ -96,6 +96,23 @@ iplug_add_plugin(${PROJECT_NAME}
   DEFINES SAMPLE_TYPE_FLOAT VST3_NUM_MIDI_IN_CHANS=16 VST3_NUM_CC_CHANS=16
 )
 
+# macOS（Xcode 以外のジェネレータ）では、画像はバンドルの Contents/Resources にコピーされるが、
+# Makefile ではそのコピーがリンク（とその直後の POST_BUILD の ~/Library/Audio/Plug-Ins へのコピー）より後に行われ、
+# 画像だけを変えたときはリンク自体が行われない。そのため、新しい画像や差し替えた画像がインストール先に届かなかった。
+# リンクを、バンドルにコピーされた画像に依存させて、画像のコピー → リンク → インストール先へのコピー の順にする
+if(APPLE AND NOT CMAKE_GENERATOR MATCHES "Xcode")
+  foreach(_pair "C700-au;C700.component" "C700-vst2;C700.vst" "C700-vst3;C700.vst3")
+    list(GET _pair 0 _t)
+    list(GET _pair 1 _bundle)
+    if(TARGET ${_t})
+      foreach(_img IN LISTS C700_GUI_IMAGES)
+        get_filename_component(_name "${_img}" NAME)
+        set_property(TARGET ${_t} APPEND PROPERTY LINK_DEPENDS "${CMAKE_BINARY_DIR}/out/${_bundle}/Contents/Resources/${_name}")
+      endforeach()
+    endif()
+  endforeach()
+endif()
+
 foreach(_t C700-au C700-vst2 C700-vst3)
   if(TARGET ${_t})
     target_include_directories(${_t} PRIVATE

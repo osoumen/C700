@@ -19,7 +19,7 @@ cmake -S iplug -B iplug/build -DCMAKE_BUILD_TYPE=Release
 cmake --build iplug/build -j8
 ```
 
-成果物は `iplug/build/out/` に出る。iPlug2 の既定ではビルドのたびに `~/Library/Audio/Plug-Ins/` へコピーされ、インストール済みの C700 を上書きするので、`CMakeLists.txt` で無効にしてある。DAW で試すときだけ `-DIPLUG_DEPLOY_PLUGINS=ON` を付ける。
+成果物は `iplug/build/out/` に出る。iPlug2 の既定ではビルドのたびに `~/Library/Audio/Plug-Ins/` へコピーされ、インストール済みの C700 を上書きするので、`CMakeLists.txt` で無効にしてある。DAW で試すときだけ `-DIPLUG_DEPLOY_PLUGINS=ON` を付ける。`graphics/` に画像を足したときは、`cmake -S iplug -B iplug/build` で設定を読み直してからビルドする（画像の一覧はそのときに作られる）。画像を差し替えただけなら、そのままビルドすればよい（リンクを同梱した画像に依存させてあるので、画像のコピー → リンク → `~/Library/Audio/Plug-Ins/` へのコピー の順に行われる）。
 
 `setup.sh` は、サブモジュール（`deps/iPlug2`、`deps/vst3sdk`）を取得し、iPlug2 にパッチ（下記）を当て、iPlug2 が SDK を探す場所（`deps/iPlug2/Dependencies/IPlug/VST3_SDK`、`VST2_SDK`）に SDK へのリンクを作る。VST2 SDK はリポジトリ内の `vstsdk2.4` を使う。
 
@@ -62,7 +62,7 @@ cmake --build iplug\build-win --config Release
 
 ## GUI
 
-- 画面の大きさ、部品の位置、見た目は旧 GUI と同じ。部品の画像は `C700Art.cpp` がコードで描き、背景（`AUBackground.png`）、ヘルプ（`help.png`）、プレイヤーコードの案内（`firstopen.png`）だけ画像を使う（高解像度の画面では拡大して描く）。背景の左上の「C700」のロゴは、背景の画像の無地の部分で覆ってから、文字（Arial Black）として描き直す（`C700BuildUI`）。表の ID で、部品のつなぎ先（パラメータ、プロパティ、コマンド）が決まる。
+- 画面の大きさ、部品の位置、見た目は旧 GUI と同じ。部品の画像は `C700Art.cpp` がコードで描き、背景（`AUBackground.png`）、ヘルプ（`help.png`）、プレイヤーコードの案内（`firstopen.png`）だけ画像を使う。ヘルプは高解像度の画面では 2 倍の画像（`help@2x.png`。iPlug2 が名前で自動的に選ぶ）を使い、ほかは拡大して描く。背景の左上の「C700」のロゴは、背景の画像の無地の部分で覆ってから、文字（Arial Black）として描き直す（`C700BuildUI`）。表の ID で、部品のつなぎ先（パラメータ、プロパティ、コマンド）が決まる。
 - フォントはシステムのものを名前で読み込む（Arial、Monaco など）。IGraphics の NanoVG の描画は文字の大きさを「アセンダからディセンダまでの高さ」として扱うので、旧 GUI（CoreText のポイント）と同じ大きさになるよう、フォントごとに比率を掛けている（`C700UI.cpp` の `Text()`）。
 - iPlug2 は macOS で、`config.h` の `BUNDLE_DOMAIN.BUNDLE_MFR.<形式>.BUNDLE_NAME` のバンドル ID で自分のバンドルを探して画像を読む。`resources/*-Info.plist` の `CFBundleIdentifier` と一致させること。
 - 旧 GUI でも無効だった XMSNES 用の文字列と、その Copy ボタンの動作は作っていない。
@@ -105,8 +105,7 @@ Cubase などは、VST3 のクラス ID が VST2 版から決まる値のとき�
 
 ## 未確認・未対応
 
-- 高解像度の画面で、背景の模様は拡大して描くのでぼやける（当面このまま）。ヘルプの画像（`help.png`）は古い Mac で作った画像をあえてそのまま使う
+- 高解像度の画面で、背景の模様は拡大して描くのでぼやける（当面このまま）
 - Windows の数値の文字（Lucida Console）が Mac の Monaco より細く見える。Windows での確認（部品の絵、ロゴ、VST3 など）は、あとでまとめて行う
-- カーネルがパラメータを変えたときのホストへの通知（編集中のプログラムや EQ を GUI で変えたとき）が、各 DAW で実際に届くか
 - 新しい形式で保存したデータは旧版では読めない
 - Windows: VST2 は Cubase と Reaper で動くのを確認した。VST3 はまだ確認していない
