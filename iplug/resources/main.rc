@@ -3,6 +3,7 @@
 // (ASCII only: rc.exe reads this file in the ANSI code page.)
 
 "AUBackground.png" PNG "AUBackground.png"
+"AUBackground@2x.png" PNG "AUBackground@2x.png"
 "bank_a.png" PNG "bank_a.png"
 "bank_b.png" PNG "bank_b.png"
 "bank_c.png" PNG "bank_c.png"

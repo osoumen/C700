@@ -62,7 +62,7 @@ cmake --build iplug\build-win --config Release
 
 ## GUI
 
-- 画面の大きさ、部品の位置、見た目は旧 GUI と同じ。部品の画像は `C700Art.cpp` がコードで描き、背景（`AUBackground.png`）、ヘルプ（`help.png`）、プレイヤーコードの案内（`firstopen.png`）だけ画像を使う。ヘルプは高解像度の画面では 2 倍の画像（`help@2x.png`。iPlug2 が名前で自動的に選ぶ）を使い、ほかは拡大して描く。背景の左上の「C700」のロゴは、背景の画像の無地の部分で覆ってから、文字（Arial Black）として描き直す（`C700BuildUI`）。表の ID で、部品のつなぎ先（パラメータ、プロパティ、コマンド）が決まる。
+- 画面の大きさ、部品の位置、見た目は旧 GUI と同じ。部品の画像は `C700Art.cpp` がコードで描き、背景（`AUBackground.png`）、ヘルプ（`help.png`）、プレイヤーコードの案内（`firstopen.png`）だけ画像を使う。背景とヘルプは、高解像度の画面では 2 倍の画像（`AUBackground@2x.png`、`help@2x.png`。iPlug2 が名前で自動的に選び、画面の倍率が変わると読み直す）を使う。プレイヤーコードの案内は拡大して描く。1 倍の背景の画像は左上に「C700」のロゴが入っているので、右隣の無地の部分で覆ってから文字（Arial Black）として描き直す（`C700UI.cpp` の `C700Background`。2 倍の画像にはロゴが無い）。表の ID で、部品のつなぎ先（パラメータ、プロパティ、コマンド）が決まる。
 - フォントはシステムのものを名前で読み込む（Arial、Monaco など）。IGraphics の NanoVG の描画は文字の大きさを「アセンダからディセンダまでの高さ」として扱うので、旧 GUI（CoreText のポイント）と同じ大きさになるよう、フォントごとに比率を掛けている（`C700UI.cpp` の `Text()`）。
 - iPlug2 は macOS で、`config.h` の `BUNDLE_DOMAIN.BUNDLE_MFR.<形式>.BUNDLE_NAME` のバンドル ID で自分のバンドルを探して画像を読む。`resources/*-Info.plist` の `CFBundleIdentifier` と一致させること。
 - 旧 GUI でも無効だった XMSNES 用の文字列と、その Copy ボタンの動作は作っていない。
@@ -105,7 +105,6 @@ Cubase などは、VST3 のクラス ID が VST2 版から決まる値のとき�
 
 ## 未確認・未対応
 
-- 高解像度の画面で、背景の模様は拡大して描くのでぼやける（当面このまま）
 - Windows の数値の文字（Lucida Console）が Mac の Monaco より細く見える。Windows での確認（部品の絵、ロゴ、VST3 など）は、あとでまとめて行う
 - 新しい形式で保存したデータは旧版では読めない
 - Windows: VST2 は Cubase と Reaper で動くのを確認した。VST3 はまだ確認していない

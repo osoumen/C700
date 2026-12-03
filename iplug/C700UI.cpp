@@ -609,6 +609,30 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
   }
 }
 
+// 背景（AUBackground.png）。IBitmapControl なので、画面の倍率が変わると 2 倍の画像（AUBackground@2x.png）に読み直す。
+// 1 倍の画像は左上に「C700」のロゴが入っていて、拡大するとぼやけるので、右隣の無地の部分 (40, 0) で覆ってから
+// 文字として描き直す（Arial Black、字の高さ 9 ピクセル、影付き）。2 倍の画像にはロゴが無いので、覆っても模様が重なるだけ
+class C700Background : public IBitmapControl
+{
+public:
+  C700Background(const IRECT& bounds, const IBitmap& bitmap, const std::string& logoFont, float logoScale)
+  : IBitmapControl(bounds, bitmap), mLogoFont(logoFont), mLogoScale(logoScale)
+  {
+    SetIgnoreMouse(true);
+  }
+
+  void Draw(IGraphics& g) override
+  {
+    g.DrawBitmap(mBitmap, mRECT, 1, &mBlend);
+    g.DrawBitmap(mBitmap, IRECT(mRECT.L, mRECT.T, mRECT.L + 37.f, mRECT.T + 15.f), 40, 0, &mBlend);
+    DrawArtTextAt(g, mLogoFont.c_str(), mLogoScale, "C700", 12.5f, COLOR_BLACK, mRECT.L, mRECT.T + 11.f, 34.5f, &mBlend, 0.35f);
+  }
+
+private:
+  std::string mLogoFont;
+  float mLogoScale;
+};
+
 void C700BuildUI(IGraphics* g, C700UIHost* host)
 {
   g->EnableMouseOver(false);
@@ -621,21 +645,14 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
   ctx.host = host;
 
   // 画像が読めないまま描くとホストごと落ちる（IGraphicsNanoVG::DrawBitmap）ので、読めなかった部品は作らない
-  // 背景。左上の「C700」のロゴは背景の画像に入っていて、高解像度の画面ではぼやけるので、
-  // 右隣の無地の部分 (40, 0) で覆ってから、文字として描き直す（Arial Black、字の高さ 9 ピクセル、影付き）
+  // 背景。高解像度の画面では AUBackground@2x.png を使う（C700Background が画面の倍率に合わせて読み直す）
   const IBitmap background = g->LoadBitmap("AUBackground.png");
   if (background.IsValid())
   {
     // フォント ID は文字列として持つ（UseFont が返すのは ctx.fonts の中を指すポインタで、GUI を作り終えると無効になる）
     const std::string logoFont = UseFont(g, ctx.fonts, "Arial Black");
     const float logoScale = gFontScale.count(logoFont) ? gFontScale[logoFont] : 1.f;
-    auto* bg = new ILambdaControl(g->GetBounds(), [background, logoFont, logoScale](ILambdaControl* c, IGraphics& g, IRECT& r) {
-      const IBlend blend = c->GetBlend();
-      g.DrawBitmap(background, r, 1, &blend);
-      g.DrawBitmap(background, IRECT(0.f, 0.f, 37.f, 15.f), 40, 0, &blend);
-      DrawArtTextAt(g, logoFont.c_str(), logoScale, "C700", 12.5f, COLOR_BLACK, 0.f, 11.f, 34.5f, &blend, 0.35f);
-    }, DEFAULT_ANIMATION_DURATION, false, false, kNoParameter, true);
-    g->AttachControl(bg);
+    g->AttachControl(new C700Background(g->GetBounds(), background, logoFont, logoScale));
   }
 
   // 部品の絵は、高解像度の画面でも鮮明になるようにコードで描く（旧 GUI の knobBack.png などの代わり）
