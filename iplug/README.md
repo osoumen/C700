@@ -33,6 +33,8 @@ cmake --build iplug/build -j8
 
 ## Windows でのビルド
 
+VST2（Cubase、Reaper）と VST3 の動作を確認済み（64 ビット版）。
+
 Visual Studio 2022 と CMake、Git が要る。64 ビット版だけを作る（32 ビット版は作らない）。PowerShell で:
 
 ```
@@ -105,6 +107,4 @@ Cubase などは、VST3 のクラス ID が VST2 版から決まる値のとき�
 
 ## 未確認・未対応
 
-- Windows の数値の文字（Lucida Console）が Mac の Monaco より細く見える。Windows での確認（部品の絵、ロゴ、VST3 など）は、あとでまとめて行う
 - 新しい形式で保存したデータは旧版では読めない
-- Windows: VST2 は Cubase と Reaper で動くのを確認した。VST3 はまだ確認していない
