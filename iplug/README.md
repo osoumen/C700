@@ -1,6 +1,7 @@
-# C700 iPlug2 版（移行中）
+# C700 iPlug2 版
 
 旧版（VSTGUI 3 + AU SDK / VST2 SDK）から iPlug2 へ移行した版。エンジン（`C700Kernel` 以下）は旧版と同じソースを使い、ここにはホストとのやりとりと GUI（IGraphics）を置く。
+旧版のビルド（`C700.xcodeproj`、`vc2015/`、旧ラッパーと旧 GUI のソース、`vstgui/`・`CoreAudio/`・`libpng/`・`zlib/`）は削除した。必要なときは、削除前のコミットから取り出す（`git log -- C700.xcodeproj` で探せる）。
 
 - 出力: AU（aumu / C700 / VeMa）、VST2（'C700'）、VST3。識別子とパラメータの番号は旧版と同じ。
 - 最小 macOS: 13
@@ -51,12 +52,12 @@ cmake --build iplug\build-win --config Release
 
 ## ファイル
 
-- `C700Plugin.cpp/h`: パラメータ、MIDI、音声出力。旧 VST2 版（`C700VST.cpp`）と同じ割り当て。
+- `C700Plugin.cpp/h`: パラメータ、MIDI、音声出力。旧 VST2 版（削除した `C700VST.cpp`）と同じ割り当て。
 - `C700State.cpp`: 保存と復元。新しい形式と、旧 AU 版・旧 VST2 版の形式を読む。
 - `C700VST3.cpp`: VST3 での MIDI チャンネルごとのプログラムチェンジ（下記）。
 - `engine_prefix.h`、`compat/vstgui.h`: 旧ビルドのプレフィックスヘッダ（`vstgui.h` 経由）が補っていたマクロとヘッダの代わり。
 - 旧 AU 版と同じく、AU 版だけエンジンを `AU=1` でコンパイルする（旧 ClassInfo の辞書を読むため）。
-- `C700UI.cpp`: GUI の組み立て。旧 GUI と同じ表（`ControlInstacnesDefs.h` の `sCntl[]`、`RecordingViewCntls.h` の `sRecordingViewCntls[]`）と画像（`graphics/*.png`）から部品を作る。録音設定の画面とヘルプの画面は、部品のグループとして作って出し入れする。
+- `C700UI.cpp`: GUI の組み立て。旧 GUI と同じ表（`ControlInstacnesDefs.h` の `sCntl[]`、`RecordingViewCntls.h` の `sRecordingViewCntls[]`）から部品を作る（部品の絵は `C700Art.cpp`）。録音設定の画面とヘルプの画面は、部品のグループとして作って出し入れする。
 - `C700Art.h` / `C700Art.cpp`: 部品の絵。旧 GUI の部品の画像（ノブ、スライダーのつまみ、チェックボックス、上下の矢印、トラック番号、バンク、画像の押しボタン、Velocity Curve など）と同じ形と色を、コードで描く（高解像度の画面でも鮮明にするため）。置き換えていない画像は、画像をそのまま描く。
 - `C700Controls.h`: GUI の部品。旧 GUI の自作部品（`MyKnob`、`MySlider`、`MyParamDisplay`、`MyTextEdit`、`WaveView` など）と同じ見た目と操作。部品はパラメータ（iPlug2 のパラメータ）にもプロパティ（`PropertyBound`）にもつなげる。
 - `C700UIHost.h`: GUI からエンジンを使うためのインターフェース（旧 GUI の `EfxAccess` の代わり）。`C700Plugin` が実装する。UI スレッドからカーネルを直接呼ぶ。カーネル側の変化は、部品が描画のたびに値を読み直して反映する。
@@ -98,7 +99,7 @@ Cubase などは、VST3 のクラス ID が VST2 版から決まる値のとき�
 
 カーネルは、編集中のプログラムを変えたとき（そのチャンネルの Program パラメータ）と、EQ のバンドを変えたとき（FIR 係数 `kParam_fir0`〜`7`）に、自分でパラメータを書き換えて `ParameterSetFunc` を呼ぶ。どちらも GUI の操作か状態の復元から呼ばれ、オーディオスレッドからは呼ばれない。
 
-- GUI からの操作のときは、ユーザーがパラメータを操作したのと同じようにホストに知らせる（`Begin`/`Inform`/`EndInformHostOfParamChange`。AU はパラメータ変更のイベントで旧 AU 版と同じ。VST2 は旧版では知らせていなかった）。GUI にも `SendParameterValueFromAPI` で知らせる。
+- GUI からの操作のときは、ユーザーがパラメータを操作したのと同じようにホストに知らせる（`Begin`/`Inform`/`EndInformHostOfParamChange`。AU はパラメータ変更のイベントで旧 AU 版と同じ。VST2 は旧版では知らせていなかった）。知らせ方は GUI の部品を操作したときと同じ `SendParameterValueFromUI`（VST3 では、ホストが読むコントローラ側の値もこれで更新される）。GUI には `SendParameterValueFromDelegate` で直接知らせる（`SendParameterValueFromAPI` のキューは VST3 版では iPlug2 が取り出さない）。
 - 状態の復元中（`RestoreScope`）は知らせない。復元のあとはホストが値を読み直すので不要で、オートメーションの記録にもなりうる。
 
 ## 確認

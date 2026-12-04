@@ -1,5 +1,5 @@
-﻿// iPlug2 版のビルド用。エンジンのソースの一部（AudioFile.cpp など）は MAC マクロのために
-// vstgui.h を読み込んでいる。GUI なしのビルドでは VSTGUI を使わないので、代わりにこれを読ませる。
+﻿// エンジンのソースの一部（AudioFile.cpp、ControlInstances.h）は、旧ビルドの名残で vstgui.h を読み込んでいる。
+// VSTGUI はもう使わないので（旧ビルドとともに削除した）、代わりにこれを読ませる。
 #pragma once
 #include "../engine_prefix.h"
 

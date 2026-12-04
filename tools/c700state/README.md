@@ -57,16 +57,7 @@ tools/c700state/extract_logic.py <出力dir> <プロジェクト.lso|.logic|.log
 
 ## 注意
 
-- Apple Silicon では署名のないプラグインは読み込めない。`dist/macosx` のバイナリは未署名なので、コピーしてアドホック署名してから使う（`codesign -f -s - <コピー>`）。
+- 基準データ（`tests/state-golden/`）は、旧版（VSTGUI 3 + AU SDK / VST2 SDK の旧 Xcode ビルド）で作ったもの。旧ビルドはリポジトリから削除したので、旧版で作り直すときは、削除前のコミットを取り出してビルドする（`git log -- C700.xcodeproj` で探せる）。
+- 現在のビルドと比べるときは、iPlug2 版の `iplug/build/out/C700.component` と `C700.vst` を渡す（`iplug/README.md` を参照）。
+- Apple Silicon では署名のないプラグインは読み込めない。署名のないバイナリを使うときは、コピーしてアドホック署名してから使う（`codesign -f -s - <コピー>`）。
 - AU の round-trip は `AudioComponentRegister` を使うので、Claude Code のサンドボックス内では失敗する。サンドボックスの外で実行する。
-- プラグインのビルド例（`tools/c700state/build/` に出力する）:
-
-  ```bash
-  xcodebuild -project C700.xcodeproj -scheme "C700 AU" -configuration Deployment -derivedDataPath tools/c700state/build/dd DEPLOYMENT_LOCATION=NO build
-  ```
-
-  Deployment ビルドは、スクリプトフェーズで成果物を `dist/macosx/` にコピーし、配布用バイナリを上書きする。リリース目的でなければ、ビルド後に元に戻す:
-
-  ```bash
-  git checkout -- dist/macosx/C700.component dist/macosx/C700.vst
-  ```

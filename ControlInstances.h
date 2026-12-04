@@ -3,8 +3,8 @@
 //  C700
 //
 //  GUI のコントロールを表で定義するための構造体（ControlInstacnesDefs.h、RecordingViewCntls.h）。
-//  旧 GUI（VSTGUI）と iPlug2 版の GUI で共有する。CHoriTxtAlign は VSTGUI の定義を使う
-//  （iPlug2 版では iplug/compat/vstgui.h が同じ値で定義する）。
+//  iPlug2 版の GUI（iplug/C700UI.cpp）がこの表から部品を作る。CHoriTxtAlign は旧 GUI（VSTGUI）の定義で、
+//  iplug/compat/vstgui.h が同じ値で定義する。
 //
 
 #ifndef __C700__ControlInstances__
