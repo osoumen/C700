@@ -220,6 +220,7 @@ private:
 
 // ---------------------------------------------------------------------------
 // 数値の表示（CMyParamDisplay）: 値 × 倍率 と単位を表示する。上下にドラッグすると値が変わる（3 ピクセルで 1）。
+// ダブルクリックすると数値を直接入力できる（表示と同じく 値 × 倍率 で入力する。読むだけの表示では入力できない）
 class C700ParamDisplay : public IControl, public C700Range
 {
 public:
@@ -233,6 +234,9 @@ public:
 
   // 値によって文字の色を変える（使用 RAM が実機の容量を超えたら赤くする）
   void SetColorFunc(std::function<IColor(double)> f) { mColorFunc = f; }
+
+  // ダブルクリックでの数値の入力を許すか（発音数や使用 RAM のような、読むだけの表示では許さない）
+  void SetEditable(bool editable) { mEditable = editable; }
 
   void Draw(IGraphics& g) override
   {
@@ -263,10 +267,44 @@ public:
     SetDirty(true);
   }
 
+  // ダブルクリック: 今の値（単位なし）を入れた入力欄を出す
+  void OnMouseDblClick(float x, float y, const IMouseMod& mod) override
+  {
+    if (!mEditable)
+      return;
+    char str[64];
+    const double v = ToReal(GetValue()) * mMultiplier;
+    if (mMultiplier < 1)
+      snprintf(str, sizeof(str), "%.1f", v);
+    else
+      snprintf(str, sizeof(str), "%d", (int)std::lround(v));
+    GetUI()->CreateTextEntry(*this, mText, mRECT, str);
+  }
+
+  // 入力された数値（値 × 倍率。単位は付いていてもよい）を倍率で割り、ドラッグと同じく整数にして範囲に収める
+  void OnTextEntryCompletion(const char* str, int valIdx) override
+  {
+    float input;
+    if (!mEditable || !str || sscanf(str, "%f", &input) != 1)
+      return;
+    double real = std::round(input / mMultiplier);
+    real = real < RangeMin() ? RangeMin() : (real > RangeMax() ? RangeMax() : real);
+    if (GetParamIdx() > kNoParameter)
+    {
+      SetNonNormalizedValueFromUserInput(0, real);   // ホストへの編集開始・終了の通知も行う
+    }
+    else
+    {
+      SetValue(ToNorm(real));
+      SetDirty(true);   // PropertyBound がカーネルに書き込む
+    }
+  }
+
 private:
   float mMultiplier;
   std::string mUnit;
   std::function<IColor(double)> mColorFunc;
+  bool mEditable = true;
   float mStartY = 0;
   double mStartValue = 0;
 };
