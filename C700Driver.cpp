@@ -164,6 +164,13 @@ void C700Driver::handleAllNotesOff()
 //-----------------------------------------------------------------------------
 void C700Driver::handleAllSoundOff(int ch)
 {
+    // CC120: そのチャンネルのボイスを止める（ReleaseAllVoices はボイスの管理から外すだけで、音は止めない）。
+    // ReleaseAllVoices のあとでもボイスの MIDI チャンネルは残っている
+    for (int v=0; v<kMaximumVoices; v++) {
+        if (mVoiceManager.GetVoiceMidiCh(v) == ch) {
+            mKeyOffFlag |= 1 << v;
+        }
+    }
 	mDSP.ResetEcho();
 }
 

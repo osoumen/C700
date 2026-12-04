@@ -41,6 +41,7 @@ private:
 	static const int MAX_VOICE = 16;
 	static const int VOICE_UNSET = -1;
 	static const int CHANNEL_UNSET = -1;
+	static const int UNIQUE_ID_NONE = -1;	// 解放済みのボイスの uniqueId（どのノートとも一致しない）
 	
 	typedef struct {
 		int		midiCh;
@@ -69,6 +70,7 @@ private:
 		int	findFreeVoice(int priorCh=CHANNEL_UNSET);
 		int	findWeakestVoiceInMidiCh(int midiCh);
 		int	findWeakestVoice();
+		int	findOldestVoiceWithId(int uniqueId, bool alloced);
 	private:
 		VoiceStatusList();
 		int				mNumSlots;
