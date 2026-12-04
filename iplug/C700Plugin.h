@@ -68,6 +68,7 @@ public:
   bool LoadSongPlayerCode(const char* path) override;
 
 private:
+  void UpdateLatency();
   static void PropertyNotifyFunc(int propID, void* userData);
   static void ParameterSetFunc(int paramID, float value, void* userData);
   static void SetRealParamFunc(int paramID, float value, void* userData);

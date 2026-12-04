@@ -58,7 +58,7 @@ C700Plugin::~C700Plugin()
 void C700Plugin::OnReset()
 {
   mKernel->SetSampleRate(GetSampleRate());
-  SetLatency(static_cast<int>(mKernel->GetProcessDelayTime() * GetSampleRate()));
+  UpdateLatency();
 }
 
 void C700Plugin::OnParamChange(int paramIdx)
@@ -66,7 +66,18 @@ void C700Plugin::OnParamChange(int paramIdx)
   mKernel->SetParameter(paramIdx, static_cast<float>(GetParam(paramIdx)->Value()));
 
   if (paramIdx == kParam_alwaysDelayNote)
-    SetLatency(static_cast<int>(mKernel->GetProcessDelayTime() * GetSampleRate()));
+    UpdateLatency();
+}
+
+// レイテンシ（発音を遅らせる時間）をホストに知らせる。値が変わったときだけ知らせる。
+// iPlug2 の SetLatency は、VST3 では値が同じでも毎回 restartComponent(kLatencyChanged) を送る。Cubase はそれを受けると
+// 処理を止めて設定し直し（setProcessing / setupProcessing）、そこから OnReset が呼ばれてまた送る、を繰り返していた
+// （Cubase の UI が重くなる）
+void C700Plugin::UpdateLatency()
+{
+  const int latency = static_cast<int>(mKernel->GetProcessDelayTime() * GetSampleRate());
+  if (latency != GetLatency())
+    SetLatency(latency);
 }
 
 // ---------------------------------------------------------------------------
