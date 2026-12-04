@@ -278,7 +278,9 @@ public:
       snprintf(str, sizeof(str), "%.1f", v);
     else
       snprintf(str, sizeof(str), "%d", (int)std::lround(v));
-    GetUI()->CreateTextEntry(*this, mText, mRECT, str);
+    // valIdx に kNoValIdx を渡す。値の番号を渡すと、パラメータにつながっている部品では iPlug2 が入力された文字列を
+    // そのままパラメータの値にしてしまい（IGraphics::SetControlValueAfterTextEdit）、倍率で割れない（Delay Time がずれる）
+    GetUI()->CreateTextEntry(*this, mText, mRECT, str, kNoValIdx);
   }
 
   // 入力された数値（値 × 倍率。単位は付いていてもよい）を倍率で割り、ドラッグと同じく整数にして範囲に収める
