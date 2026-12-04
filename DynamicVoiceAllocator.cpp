@@ -313,14 +313,20 @@ int DynamicVoiceAllocator::AllocVoice(int prio, int ch, int uniqueID, int forceV
 			}
 			
 			if (v == VOICE_UNSET) {
+				// 空きボイスが無ければ、Same Channel では同じチャンネルの音から、無ければ全ボイスから奪う
+				// （以前は else が無く、同じチャンネルの音を探した結果を全ボイスの結果で上書きしていた）
 				if (mAllocMode == ALLOC_MODE_SAMECH) {
 					v = mVoiceList.findWeakestVoiceInMidiCh(ch);
 				}
-				v = mVoiceList.findWeakestVoice();
-				mVoiceList.removeVoice(v);
-				*releasedCh = mVoiceList.getVoiceMidiCh(v);
-				// 止めたslotの分減らす
-				mChNoteOns[mVoiceList.getVoiceMidiCh(v)]--;
+				if (v == VOICE_UNSET) {
+					v = mVoiceList.findWeakestVoice();
+				}
+				if (v != VOICE_UNSET) {
+					mVoiceList.removeVoice(v);
+					*releasedCh = mVoiceList.getVoiceMidiCh(v);
+					// 止めたslotの分減らす
+					mChNoteOns[mVoiceList.getVoiceMidiCh(v)]--;
+				}
 			}
 		}
 	}
