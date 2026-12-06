@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  RegisterLogger.cpp
  *  VOPM
  *
@@ -93,7 +93,7 @@ void RegisterLogger::addBrrRegion(int locateAddr, int size, unsigned char *data)
 //-----------------------------------------------------------------------------
 bool RegisterLogger::Write()
 {
-    // ChunkReader‚Éƒf[ƒ^‚ğ‹l‚ß‚é
+    // ChunkReaderã«ãƒ‡ãƒ¼ã‚¿ã‚’è©°ã‚ã‚‹
     setPos(0);
     
     addChunk('DSPR', mDspRegionData, DSP_REGION_LEN);
@@ -111,7 +111,7 @@ bool RegisterLogger::Write()
     header[3] = (mBrrRegionSize >> 8) & 0xff;
     addChunkWithHeader('BRRR', mBrrRegionData, mBrrRegionSize, header, 4);
     
-    // •ÏŠ·‘O‚Ìƒf[ƒ^‚ğo—Í‚·‚é‚æ‚¤‚É‚·‚é
+    // å¤‰æ›å‰ã®ãƒ‡ãƒ¼ã‚¿ã‚’å‡ºåŠ›ã™ã‚‹ã‚ˆã†ã«ã™ã‚‹
     int loopAddr = mLogCommandsLoopPoint;
     header[0] = loopAddr & 0xff;
     header[1] = ((loopAddr >> 8) & 0xff);
@@ -198,7 +198,7 @@ bool RegisterLogger::DumpApuPitch( int device, int addr, unsigned char data_l, u
 void RegisterLogger::MarkLoopPoint()
 {
     mLogCommandsLoopPoint = mLogCommandsPos;
-    //ƒ‹[ƒv’¼Œã‚Íí‚ÉƒŒƒWƒXƒ^‚ª‘‚«‚Ü‚ê‚é‚æ‚¤‚É‚·‚é
+    //ãƒ«ãƒ¼ãƒ—ç›´å¾Œã¯å¸¸ã«ãƒ¬ã‚¸ã‚¹ã‚¿ãŒæ›¸ãè¾¼ã¾ã‚Œã‚‹ã‚ˆã†ã«ã™ã‚‹
 	for ( int i=0; i<256; i++ ) {
 		mReg[i] = -1;
 	}
@@ -219,7 +219,7 @@ void RegisterLogger::EndDump(int time)
 double RegisterLogger::CalcBeforeLoopTime()
 {
     int samples = m_pLogCommands[mLogCommandsLoopPoint].time;
-    // ŠJn’¼Œã‚Ì‹ó”’ŠÔ‚ğœ‚­
+    // é–‹å§‹ç›´å¾Œã®ç©ºç™½æ™‚é–“ã‚’é™¤ã
     int trueStart = 0;
     while ((m_pLogCommands[trueStart].time == 0) && (trueStart < mLogCommandsPos)) {
         trueStart++;

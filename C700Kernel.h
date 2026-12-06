@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  C700Kernel.h
  *  C700
  *
@@ -28,8 +28,8 @@ public:
         mSampleRate = samplerate;
         mDriver.SetSampleRate(samplerate);
     }
-	void			SetTempo( double tempo );       // –ˆƒtƒŒ[ƒ€Render‚ğŒÄ‚Ô‘O‚ÉŒÄ‚Ño‚·
-    void            SetCurrentSampleInTimeLine( double currentSample ); // –ˆƒtƒŒ[ƒ€Render‚ğŒÄ‚Ô‘O‚ÉŒÄ‚Ño‚·
+	void			SetTempo( double tempo );       // æ¯ãƒ•ãƒ¬ãƒ¼ãƒ Renderã‚’å‘¼ã¶å‰ã«å‘¼ã³å‡ºã™
+    void            SetCurrentSampleInTimeLine( double currentSample ); // æ¯ãƒ•ãƒ¬ãƒ¼ãƒ Renderã‚’å‘¼ã¶å‰ã«å‘¼ã³å‡ºã™
     void            SetIsPlaying( bool isPlaying );
 	virtual float	GetParameter( int id );
 	virtual bool	SetParameter( int id, float value );
@@ -93,7 +93,7 @@ public:
     bool            RestorePropertyFromDict(CFDictionaryRef dict, const PropertyDescription &prop);
     void            RestorePGDataDic(CFPropertyListRef data, int pgnum);
 
-    // AU”Å‚Ì•Û‘¶‚Æ•œŒ³Bƒpƒ‰ƒ[ƒ^i"data"ƒL[j‚ÍAUBase‚ªˆµ‚¤‚Ì‚ÅA‚±‚±‚Å‚Í‰¹F‚Æ‹È‚²‚Æ‚Ìİ’è‚¾‚¯‚ğˆµ‚¤
+    // AUç‰ˆã®ä¿å­˜ã¨å¾©å…ƒã€‚ãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ï¼ˆ"data"ã‚­ãƒ¼ï¼‰ã¯AUBaseãŒæ‰±ã†ã®ã§ã€ã“ã“ã§ã¯éŸ³è‰²ã¨æ›²ã”ã¨ã®è¨­å®šã ã‘ã‚’æ‰±ã†
     void            SaveStateToDict(CFMutableDictionaryRef dict);
     void            RestoreStateFromDict(CFDictionaryRef dict);
 #endif
@@ -101,12 +101,12 @@ public:
     int             GetPGChunkSize( int pgnum );
     bool            RestorePGDataFromChunk( ChunkReader *chunk, int pgnum );
 
-    // VST”Å‚Ìƒ`ƒƒƒ“ƒNŒ`®ifxb/fxp‚Æ“¯‚¶j‚Å‚Ì•Û‘¶‚Æ•œŒ³BƒzƒXƒg‚ÉˆË‘¶‚µ‚È‚¢
-    // ƒpƒ‰ƒ[ƒ^‚Í³‹K‰»’l(0`1)‚Å•Û‘¶‚·‚éBrealParamValues‚ªtrue‚È‚çÀÛ‚Ì’l‚Å•Û‘¶‚·‚éiV‚µ‚¢•Û‘¶Œ`®—pj
-    // •Ô‚µ‚½ChunkReader‚ÍŒÄ‚Ño‚µ‘¤‚Ådelete‚·‚é
+    // VSTç‰ˆã®ãƒãƒ£ãƒ³ã‚¯å½¢å¼ï¼ˆfxb/fxpã¨åŒã˜ï¼‰ã§ã®ä¿å­˜ã¨å¾©å…ƒã€‚ãƒ›ã‚¹ãƒˆã«ä¾å­˜ã—ãªã„
+    // ãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ã¯æ­£è¦åŒ–å€¤(0ï½1)ã§ä¿å­˜ã™ã‚‹ã€‚realParamValuesãŒtrueãªã‚‰å®Ÿéš›ã®å€¤ã§ä¿å­˜ã™ã‚‹ï¼ˆæ–°ã—ã„ä¿å­˜å½¢å¼ç”¨ï¼‰
+    // è¿”ã—ãŸChunkReaderã¯å‘¼ã³å‡ºã—å´ã§deleteã™ã‚‹
     ChunkReader     *CreateStateChunk( bool isPreset, bool realParamValues=false );
-    // ƒpƒ‰ƒ[ƒ^‚ÍsetParam‚ğ’Ê‚µ‚Äİ’è‚·‚éiƒzƒXƒg‘¤‚Ì’Ê’m‚È‚Ç‚ğs‚í‚¹‚é‚½‚ßj
-    // ’l‚Í•Û‘¶‚³‚ê‚Ä‚¢‚½‚Ü‚ÜiVST”Å‚ÌŒ`®‚È‚ç³‹K‰»’lj“n‚·
+    // ãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ã¯setParamã‚’é€šã—ã¦è¨­å®šã™ã‚‹ï¼ˆãƒ›ã‚¹ãƒˆå´ã®é€šçŸ¥ãªã©ã‚’è¡Œã‚ã›ã‚‹ãŸã‚ï¼‰
+    // å€¤ã¯ä¿å­˜ã•ã‚Œã¦ã„ãŸã¾ã¾ï¼ˆVSTç‰ˆã®å½¢å¼ãªã‚‰æ­£è¦åŒ–å€¤ï¼‰æ¸¡ã™
     void            RestoreStateChunk( const void *data, int byteSize, bool isPreset,
                                        void (*setParam)(int paramID, float value, void *userData), void *userData );
 	void			BeginRestorePGData() { mInRestoreParameters = true; }
@@ -120,16 +120,16 @@ private:
 	void (*parameterSetFunc) (int paramID, float value, void* userData);
 	void	*paramSetUserData;
 	
-	int					mEditProg;		// •ÒW’†‚ÌƒvƒƒOƒ‰ƒ€No.
-	int					mEditChannel;	// •ÒW’†‚Ìƒ`ƒƒƒ“ƒlƒ‹
+	int					mEditProg;		// ç·¨é›†ä¸­ã®ãƒ—ãƒ­ã‚°ãƒ©ãƒ No.
+	int					mEditChannel;	// ç·¨é›†ä¸­ã®ãƒãƒ£ãƒ³ãƒãƒ«
 	double				mTempo;
-	// MIDIƒ`ƒƒƒ“ƒlƒ‹ƒm[ƒg•Ê”­‰¹”
+	// MIDIãƒãƒ£ãƒ³ãƒãƒ«ãƒãƒ¼ãƒˆåˆ¥ç™ºéŸ³æ•°
 	int					mOnNotes[16];
 	int					mMaxNote[16];
 	int					mTotalOnNotes;
 	
 	InstParams			mVPset[128];
-	// ƒGƒR[
+	// ã‚¨ã‚³ãƒ¼
 	float				mFilterBand[5];
     
 	C700Driver      mDriver;

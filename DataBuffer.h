@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  DataBuffer.h
  *  C700
  *
@@ -21,7 +21,7 @@ public:
     } DataBufferState;
     
 	DataBuffer( int allocMemSize );
-	DataBuffer( const void *data, int dataSize, bool copy=false );   // false‚¾‚ÆƒRƒs[‚à‰ğ•ú‚à‚³‚ê‚È‚¢
+	DataBuffer( const void *data, int dataSize, bool copy=false );   // falseã ã¨ã‚³ãƒ”ãƒ¼ã‚‚è§£æ”¾ã‚‚ã•ã‚Œãªã„
     DataBuffer( const char *path );
 	virtual ~DataBuffer();
 	

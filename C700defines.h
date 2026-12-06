@@ -1,4 +1,4 @@
-/*
+Ôªø/*
  *  C700defines.h
  *  C700
  *
@@ -56,7 +56,7 @@ enum {
     kParam_vibdepth_15,
     kParam_vibdepth_16,
     
-    //Å´ÉGÉRÅ[ïî
+    //‚Üì„Ç®„Ç≥„ÉºÈÉ®
     kParam_echovol_L,
     kParam_echovol_R,
     kParam_echoFB,

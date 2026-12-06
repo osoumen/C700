@@ -1,8 +1,8 @@
-/*
+ï»¿/*
  *  brrcodec.c
  *  C700
  *
- *  Created by ŠJ”­—p on 06/11/06.
+ *  Created by é–‹ç™ºç”¨ on 06/11/06.
  *  Copyright 2006 osoumen. All rights reserved.
  *
  */
@@ -86,8 +86,8 @@ int ComputeFilter( int x_2, int x_1, int filter )
 }
 #endif
 
-//“ü—Íƒf[ƒ^FƒlƒCƒeƒBƒuƒGƒ“ƒfƒBƒAƒ“‚P‚UbitAƒ‚ƒmƒ‰ƒ‹A‚R‚QkHz
-//inputframe‚ª 16*n ‚Å‚È‚¢‚Æ‚«Aæ“ª‚É–³‰¹‚ğ•t‚¯‰Á‚¦‚Ü‚·
+//å…¥åŠ›ãƒ‡ãƒ¼ã‚¿ï¼šãƒã‚¤ãƒ†ã‚£ãƒ–ã‚¨ãƒ³ãƒ‡ã‚£ã‚¢ãƒ³ï¼‘ï¼–bitã€ãƒ¢ãƒãƒ©ãƒ«ã€ï¼“ï¼’kHz
+//inputframeãŒ 16*n ã§ãªã„ã¨ãã€å…ˆé ­ã«ç„¡éŸ³ã‚’ä»˜ã‘åŠ ãˆã¾ã™
 int encodeBlock( const short *input, int frame_offset, int *out_1, int *out_2, int filter_fix, int range_fix, bool clip_fix, int *filter, int *range, int blockout[16], int blockdec[16], int *err );
 
 
@@ -146,20 +146,20 @@ int brrencode(short *input_data, unsigned char *output_data, long inputframes, b
 			frames_remain -= adv_frame;
 			frame_offset -= 16-adv_frame;
 			
-			//HeaderƒoƒCƒg‚Ìİ’è
+			//Headerãƒã‚¤ãƒˆã®è¨­å®š
 //			printf("filter=%d\n",filter[current_block]);
 			*output = range[current_block]<<4;
 			*output |= filter[current_block]<<2;
 			if (frames_remain <= 0) {
-				*output |= 1;	//ENDbit‚Ì•t‰Á
+				*output |= 1;	//ENDbitã®ä»˜åŠ 
 			}
 			if (isLoop) {
-				*output |= 2;	//ƒ‹[ƒvƒtƒ‰ƒO‚Ì•t‰Á
+				*output |= 2;	//ãƒ«ãƒ¼ãƒ—ãƒ•ãƒ©ã‚°ã®ä»˜åŠ 
 			}
 			output++;
 			outbytes++;
 			
-			//ƒf[ƒ^ƒoƒCƒg‚Ì‘‚«‚İ
+			//ãƒ‡ãƒ¼ã‚¿ãƒã‚¤ãƒˆã®æ›¸ãè¾¼ã¿
 			half = 0;
 			for (frm=0; frm<16; frm++) {
 				if (half == 0) {
@@ -196,7 +196,7 @@ int brrencode(short *input_data, unsigned char *output_data, long inputframes, b
 //				printf("loopstart_sample=%d\n",loopstart_sample);
 				if( IntAbs( lc_value - loopstart_sample ) > looploss_tolerance )
 				{
-					// ƒ‹[ƒv’n“_‚©‚çÄƒGƒ“ƒR[ƒh
+					// ãƒ«ãƒ¼ãƒ—åœ°ç‚¹ã‹ã‚‰å†ã‚¨ãƒ³ã‚³ãƒ¼ãƒ‰
 					frame_offset = pad_frames;
 					if ( 16*loopstart_block < frame_offset ) {
 						frame_offset -= 16*loopstart_block;
@@ -239,7 +239,7 @@ int encodeBlock( const short *input, int frame_offset, int *out_1, int *out_2, i
 	int				r_begin = 0;
 	int				r_end = 12;
 	
-	//ì‹Æ•Ï”‚Ì‰Šú‰»
+	//ä½œæ¥­å¤‰æ•°ã®åˆæœŸåŒ–
 	for (f=f_begin; f<=f_end; f++) {
 		for (r=r_begin; r<=r_end; r++) {
 			out1[r][f] = *out_1;
@@ -274,7 +274,7 @@ int encodeBlock( const short *input, int frame_offset, int *out_1, int *out_2, i
 				c1=out1[r][f];
 				c2=out2[r][f];
 				
-				//ŠeƒtƒBƒ‹ƒ^‚Ì—\‘ªŒë·‚ğ‹‚ß‚é
+				//å„ãƒ•ã‚£ãƒ«ã‚¿ã®äºˆæ¸¬èª¤å·®ã‚’æ±‚ã‚ã‚‹
 				cp = ComputeFilter(c2,c1,f);
 				
 				for (int i=0; i<(clip_fix?2:1); i++ ) {
@@ -285,7 +285,7 @@ int encodeBlock( const short *input, int frame_offset, int *out_1, int *out_2, i
 #ifdef XMSNES_LIKE_ENC
 					nbl[i] <<= 1;
 #endif
-					//4bit‚É—Êq‰»‚·‚é
+					//4bitã«é‡å­åŒ–ã™ã‚‹
 					nbl[i] += (1 << r) >> 1;
 					nbl[i] >>= r;
 					if ( nbl[i] > 7 ) {
@@ -295,7 +295,7 @@ int encodeBlock( const short *input, int frame_offset, int *out_1, int *out_2, i
 						nbl[i] = -8;
 					}
 					
-					//ÅI“I‚ÈŒë·‚ğ‹‚ß‚é‚½‚ßƒfƒR[ƒh‚·‚é
+					//æœ€çµ‚çš„ãªèª¤å·®ã‚’æ±‚ã‚ã‚‹ãŸã‚ãƒ‡ã‚³ãƒ¼ãƒ‰ã™ã‚‹
 					out[i] = (nbl[i]<<r);
 #ifdef XMSNES_LIKE_ENC
 					out[i] >>= 1;
@@ -332,7 +332,7 @@ int encodeBlock( const short *input, int frame_offset, int *out_1, int *out_2, i
 #endif
 					}
 
-					//Œ³M†‚Æ‚Ì·‚Ìâ‘Î’l‚ğ‹‚ß‚é
+					//å…ƒä¿¡å·ã¨ã®å·®ã®çµ¶å¯¾å€¤ã‚’æ±‚ã‚ã‚‹
 #ifdef XMSNES_LIKE_ENC
 					df[i] = ( (out[i]) - ((*input)/*>>1*/) );
 					df[i] = df[i]<0 ? -df[i]:df[i];
@@ -380,7 +380,7 @@ int encodeBlock( const short *input, int frame_offset, int *out_1, int *out_2, i
 		}
 	}
 	
-	//Œë·‚Ì‡Œv‚ªÅ¬‚ÈƒtƒBƒ‹ƒ^•ƒŒƒ“ƒW‚ğ‘I‘ğ
+	//èª¤å·®ã®åˆè¨ˆãŒæœ€å°ãªãƒ•ã‚£ãƒ«ã‚¿ï¼†ãƒ¬ãƒ³ã‚¸ã‚’é¸æŠ
 	*filter = f_begin;
 	*range = r_end;
 	for (f=f_begin; f<=f_end; f++) {
@@ -391,11 +391,11 @@ int encodeBlock( const short *input, int frame_offset, int *out_1, int *out_2, i
 			}
 		}
 	}
-	//‘I‚ñ‚¾ƒtƒBƒ‹ƒ^‚Ì‰ß‹M†Ì—p
+	//é¸ã‚“ã ãƒ•ã‚£ãƒ«ã‚¿ã®éå»ä¿¡å·æ¡ç”¨
 	*out_1 = out1[*range][*filter];
 	*out_2 = out2[*range][*filter];
 	
-	//ƒf[ƒ^‚Ìo—Í
+	//ãƒ‡ãƒ¼ã‚¿ã®å‡ºåŠ›
 	for (frm=0; frm<16; frm++) {
 		blockout[frm] = blockdata[*range][*filter][frm];
 		blockdec[frm] = blocksamp[*range][*filter][frm];
@@ -517,7 +517,7 @@ int emphasis(short *data, unsigned int length)
 	
 	for (i=0; i<length; i++) {
 		now=data[i];
-		buf[i] = now*1.72713771313805 - a1*0.63418337904287769 - a2*0.10054429474861125;	//•½ŠŠƒtƒBƒ‹ƒ^‚Ì‹tƒXƒyƒNƒgƒ‹‚ÌLPCŒW”‚æ‚è
+		buf[i] = now*1.72713771313805 - a1*0.63418337904287769 - a2*0.10054429474861125;	//å¹³æ»‘ãƒ•ã‚£ãƒ«ã‚¿ã®é€†ã‚¹ãƒšã‚¯ãƒˆãƒ«ã®LPCä¿‚æ•°ã‚ˆã‚Š
 		a2=a1;
 		a1=buf[i];
 		if (max < std::abs(buf[i]))

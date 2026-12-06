@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  RegisterLogger.h
  *  VOPM
  *
@@ -26,7 +26,7 @@ public:
 	RegisterLogger(int allocSize=4*1024*1024);
 	~RegisterLogger();
 	
-    void                addDspRegRegion(const unsigned char *data);  // 256ƒoƒCƒgŒÅ’è
+    void                addDspRegRegion(const unsigned char *data);  // 256ãƒã‚¤ãƒˆå›ºå®š
     void                addDirRegion(int locateAddr, int size, unsigned char *data);
     void                addBrrRegion(int locateAddr, int size, unsigned char *data);
     
@@ -44,8 +44,8 @@ public:
     void                SetProcessSampleRate( int rate );
     
     void				BeginDump( int time );
-    void                BeginDspInitialization();  // DSP‚Ì‰Šú‰»ŠJn
-    void                EndDspInitialization();    // DSP‚Ì‰Šú‰»I—¹
+    void                BeginDspInitialization();  // DSPã®åˆæœŸåŒ–é–‹å§‹
+    void                EndDspInitialization();    // DSPã®åˆæœŸåŒ–çµ‚äº†
 	bool				DumpReg( int device, int addr, unsigned char data, int time );
     bool                DumpApuPitch( int device, int addr, unsigned char data_l, unsigned char data_m, int time );
 	void				MarkLoopPoint();

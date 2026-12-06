@@ -1,5 +1,5 @@
-//ƒŒƒ“ƒW‚ÆƒtƒBƒ‹ƒ^‚Ì‘g‚İ‡‚í‚¹‚ğ‘S‚Äi‚S–‚P‚R’Ê‚èjs‚µ
-//Œ³M†‚Æ‚Ì·‚ªÅ¬‚É‚È‚é‚à‚Ì‚ğ‘I‚Ô
+ï»¿//ãƒ¬ãƒ³ã‚¸ã¨ãƒ•ã‚£ãƒ«ã‚¿ã®çµ„ã¿åˆã‚ã›ã‚’å…¨ã¦ï¼ˆï¼”ï¼Šï¼‘ï¼“é€šã‚Šï¼‰è©¦è¡Œã—
+//å…ƒä¿¡å·ã¨ã®å·®ãŒæœ€å°ã«ãªã‚‹ã‚‚ã®ã‚’é¸ã¶
 
 
 #include <stdio.h>
@@ -103,7 +103,7 @@ int main (int argc, char * argv[]) {
 	
 	inframes = mAiffReadDataFromChannel(argv[1], floatbuff, 0, 65536*2, 0);
 	
-	//16bit‚É•ÏŠ·
+	//16bitã«å¤‰æ›
 	for (int i=0; i<inframes; i++ ) {
 		float	temp = floatbuff[i] * 32768;
 		if ( temp > 32767 ) {
@@ -114,14 +114,14 @@ int main (int argc, char * argv[]) {
 		}
 	}
 	
-	//‚ˆæ‹­’²ˆ—
+	//é«˜åŸŸå¼·èª¿å‡¦ç†
 	emphasis((short*)readbuff, inframes);
 	
-	//ƒGƒ“ƒR[ƒhˆ—
+	//ã‚¨ãƒ³ã‚³ãƒ¼ãƒ‰å‡¦ç†
 	int pad = 16-(inframes % 16);
 	outsize=brrencode((short*)readbuff,writebuff,inframes, true, 0, 0);
 	
-	//SPCƒwƒbƒ_‰Šú‰»
+	//SPCãƒ˜ãƒƒãƒ€åˆæœŸåŒ–
 	memset(spc, 0, SPC_FILE_SIZE);
 	spc_header	*header = (spc_header*)spc;
 	strncpy(header->file_header, "SNES-SPC700 Sound File Data v0.30", 33);
@@ -131,20 +131,20 @@ int main (int argc, char * argv[]) {
 	header->version_minor = 0x1e;
 	header->reg_pc[0] = 0x00;
 	header->reg_pc[1] = 0x04;
-	//ƒvƒƒOƒ‰ƒ€ƒR[ƒh
+	//ãƒ—ãƒ­ã‚°ãƒ©ãƒ ã‚³ãƒ¼ãƒ‰
 	int main_code_sice = sizeof( spc_main );
 	memcpy(spc+0x500, spc_main, main_code_sice);
-	//Ä¶ü”g”İ’è
+	//å†ç”Ÿå‘¨æ³¢æ•°è¨­å®š
 	int samplerate = mAiffGetSampleRate(argv[1]);
 	int	pitch = 4096 * samplerate / 32000;
 	soundtable[5] = pitch & 0x00ff;
 	soundtable[7] = pitch >> 8;
 	soundtable[5+14] = pitch & 0x00ff;
 	soundtable[7+14] = pitch >> 8;
-	//ƒTƒEƒ“ƒhƒe[ƒuƒ‹
+	//ã‚µã‚¦ãƒ³ãƒ‰ãƒ†ãƒ¼ãƒ–ãƒ«
 	memcpy(spc+SOUND_TABLE_POS, soundtable, sizeof(soundtable));
 	
-	//”gŒ`ƒf[ƒ^
+	//æ³¢å½¢ãƒ‡ãƒ¼ã‚¿
 	if ( outsize > (65536 - 0x500) ) {
 		outsize = 65536 - 0x500;
 	}

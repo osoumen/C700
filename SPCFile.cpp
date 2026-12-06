@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  SPCFile.cpp
  *  C700
  *
@@ -37,7 +37,7 @@ bool SPCFile::Load()
     if (err) {
         return false;
     }
-    err = mSpcPlay.play(32000*5, NULL);   //‹ó“®ì‚³‚¹‚é
+    err = mSpcPlay.play(32000*5, NULL);   //ç©ºå‹•ä½œã•ã›ã‚‹
     unsigned char *ramData = mSpcPlay.GetRam();
 	
 	mSrcTableAddr = (int)mSpcPlay.GetDspReg(0x5d) << 8;
