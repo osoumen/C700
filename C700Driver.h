@@ -128,6 +128,9 @@ protected:
     virtual bool        isPatchLoaded(int ch, int note);
 
 private:
+    // ユーザーが設定した Delay Time（パラメータの値）。DSP には、エコー領域が波形領域に重ならない値に縮めて渡す（applyDelayTime）
+    int                 mRequestedDelayTime;
+    void                applyDelayTime();
 	static const int    INTERNAL_CLOCK = 32000;
     static const int    CYCLES_PER_SAMPLE = 21168;
     static const int    PORTAMENT_CYCLE_SAMPLES = 32;  // ポルタメント処理を行うサンプル数(32kHz換算)

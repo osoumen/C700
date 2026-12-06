@@ -56,6 +56,7 @@ void C700Driver::VoiceStatus::Reset()
 //-----------------------------------------------------------------------------
 C700Driver::C700Driver()
 : MidiDriverBase(8),
+  mRequestedDelayTime(0),
   mSampleRate(44100.0),
   mVelocityMode( kVelocityMode_Square ),
   mVPset(NULL)
@@ -347,7 +348,25 @@ void C700Driver::SetFeedBackLevel( int value )
 //-----------------------------------------------------------------------------
 void C700Driver::SetDelayTime( int value )
 {
-    mDSP.SetDelayTime(value);
+    mRequestedDelayTime = value;
+    applyDelayTime();
+}
+
+//-----------------------------------------------------------------------------
+void C700Driver::applyDelayTime()
+{
+    // エコー領域は ESA=0x0600 から上に Delay Time x 2KB、波形領域は RAM の上端（BRR_ENDADDR）から下に置かれる。
+    // 合計が BRR_STARTADDR～BRR_ENDADDR を超えるとエコーが波形を壊すので、DSP に設定する Delay Time を
+    // 重ならない長さまで縮める。設定値（パラメータ、表示）は変えない。波形が減れば設定値に戻る
+    int maxDelay = (BRR_ENDADDR - BRR_STARTADDR - mMemManager.GetTotalSize()) / 2048;
+    if (maxDelay < 0) {
+        maxDelay = 0;
+    }
+    int delay = mRequestedDelayTime;
+    if (delay > maxDelay) {
+        delay = maxDelay;
+    }
+    mDSP.SetDelayTime(delay);
 }
 
 //-----------------------------------------------------------------------------
@@ -362,6 +381,7 @@ void C700Driver::SetBrrSample( int srcn, const unsigned char *data, int size, in
     mDSP.SetDir(mMemManager.GetDirAddr() >> 8);
     mMemManager.WriteData(srcn, data, size, loopPoint);
     mMemManager.UpdateMem(&mDSP);
+    applyDelayTime();   // 波形の合計が変わったので、エコー領域と重ならないか確かめ直す
 }
 
 //-----------------------------------------------------------------------------
@@ -370,6 +390,7 @@ void C700Driver::DelBrrSample( int srcn )
     mDSP.SetDir(mMemManager.GetDirAddr() >> 8);
     mMemManager.DeleteData(srcn);
     mMemManager.UpdateMem(&mDSP);
+    applyDelayTime();   // 波形が減ったので、縮めていた Delay Time を戻せるか確かめ直す
 }
 
 //-----------------------------------------------------------------------------
@@ -389,6 +410,7 @@ void C700Driver::UpdateLoopFlag( int prog )
         mDSP.SetDir(mMemManager.GetDirAddr() >> 8);
         mMemManager.WriteData(prog, mVPset[prog].brrData(), mVPset[prog].brrSize(), mVPset[prog].lp);
         mMemManager.UpdateMem(&mDSP);
+        applyDelayTime();
     }
 }
 
