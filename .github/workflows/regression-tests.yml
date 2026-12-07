@@ -1,0 +1,56 @@
+name: regression-tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  core-logic:
+    # Issues #21 (stuck notes) and #14 (samples stop looping): build the real
+    # sources into small test programs with AddressSanitizer/UBSan.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build tests
+        run: |
+          set -e
+          mkdir -p build/mem
+          # MemManager is tested against a stub APU RAM instead of the full DSP.
+          cp MemManager.cpp MemManager.h tests/stubs/C700DSP.h build/mem/
+          FLAGS="-std=c++11 -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer"
+          g++ $FLAGS -I. -o build/test_note_off tests/test_note_off.cpp MidiDriverBase.cpp DynamicVoiceAllocator.cpp -lpthread
+          g++ $FLAGS -Ibuild/mem -I. -o build/test_brr_memory tests/test_brr_memory.cpp build/mem/MemManager.cpp -lpthread
+      - name: "#21 note-off reaches the sounding voice"
+        if: always()
+        run: build/test_note_off
+      - name: "#14 re-imported samples keep their END/LOOP block"
+        if: always()
+        run: build/test_brr_memory
+
+  spc-import:
+    # Issue #28: load the SPC set from the report through the same code the
+    # Windows VST uses. The SPC files are downloaded at run time, never committed.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Build probe
+        shell: cmd
+        run: >
+          cl /nologo /EHsc /O2 /W1 /DWIN32 /DPATH_LEN_MAX=1024 /D_CRT_SECURE_NO_DEPRECATE=1
+          /I. /Isnes_spc /Inoveclib
+          tests\spc_import_probe.cpp SPCFile.cpp DataBuffer.cpp FileAccess.cpp brrcodec.cpp
+          noveclib\czt.cpp noveclib\fft.cpp
+          snes_spc\SNES_SPC.cpp snes_spc\SNES_SPC_misc.cpp snes_spc\SNES_SPC_state.cpp snes_spc\SPC_DSP.cpp
+          /Fe:spc_import_probe.exe
+      - name: Fetch the SPC set from issue #28
+        shell: bash
+        run: |
+          curl -sSL -A "claude-code-client/1.0" "http://snesmusic.org/v2/download.php?spcNow=bsd" -o bsd.rsn
+          7z x -obsd bsd.rsn > /dev/null
+          ls bsd
+      - name: "#28 import every SPC of the set"
+        timeout-minutes: 5
+        shell: bash
+        run: ./spc_import_probe.exe bsd/*.spc
