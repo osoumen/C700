@@ -321,7 +321,9 @@ int DynamicVoiceAllocator::ReleaseVoice(int relPrio, int ch, int uniqueID, int *
 	// uniqueIDが一致する発音のうちどれかを解放する
 	// TODO: 一番古いものを探す
 	for (int vo=0; vo<MAX_VOICE; ++vo) {
-		if (mVoiceList.getVoiceUniqueId(vo) == uniqueID) {
+		// A free slot keeps the uniqueId of a note released before its key-on;
+		// matching it would key off a silent voice and leave the real one stuck (#21)
+		if (mVoiceList.isAlloced(vo) && mVoiceList.getVoiceUniqueId(vo) == uniqueID) {
 			if (mVoiceList.isKeyOn(vo)) {
 				mVoiceList.changeState(vo, relPrio, 0, false);
 			}
@@ -341,7 +343,8 @@ bool DynamicVoiceAllocator::ReleaseAllVoices(int ch)
 	bool stoped = false;
 	
 	for (int vo=0; vo<MAX_VOICE; ++vo) {
-		if (mVoiceList.getVoiceMidiCh(vo) == ch) {
+		// Only allocated slots count towards mChNoteOns
+		if (mVoiceList.isAlloced(vo) && mVoiceList.getVoiceMidiCh(vo) == ch) {
 			if (mVoiceList.isKeyOn(vo)) {
 				mVoiceList.changeState(vo, 0, 0, false);
 			}
