@@ -140,6 +140,8 @@ public:
     void                AllSoundOff(int ch);
     void                ResetAllControllers(int ch);
     void                AllNotesOff();
+    // CC123: ch の枠（複数インスタンスの連携）の音を止める。他の枠のノートが無ければ AllNotesOff と同じ
+    void                AllNotesOffInSlot(int ch);
     virtual void        doPreMidiEvents() {}
     void                ProcessMidiEvents();
     virtual void        doPostMidiEvents() {}
@@ -174,6 +176,7 @@ protected:
     // control changesに対する処理をサブクラスで実装する
     // CCでいじれるのはリアルタイムコントロールが必要なものが中心で、基本パッチの改変はさせない
     virtual void		handleAllNotesOff() {}
+    virtual void		handleAllNotesOffInSlot(int slot) {}
     virtual void		handleAllSoundOff(int ch) {}
     virtual void		handleResetAllControllers(int ch) {}
     virtual void        handleModWheelChange( int ch, int value ) = 0;

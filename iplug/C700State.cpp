@@ -98,6 +98,7 @@ int C700Plugin::UnserializeState(const IByteChunk& chunk, int startPos)
     RestoreScope restoring(*this);
     mKernel->RestoreStateChunk(data + 12, size, false, SetRealParamFunc, this);
     RestoreLinkState(data + 12, size);
+    MarkLinkDirty();
     return startPos + 12 + size;
   }
 
@@ -107,6 +108,7 @@ int C700Plugin::UnserializeState(const IByteChunk& chunk, int startPos)
   const bool isPreset = IsLegacyPresetChunk(data, left);
   RestoreScope restoring(*this);
   mKernel->RestoreStateChunk(data, left, isPreset, SetNormalizedParamFunc, this);
+  MarkLinkDirty();
   return chunk.Size();
 }
 
@@ -182,6 +184,7 @@ OSStatus C700Plugin::SetState(CFPropertyListRef pPropList)
 
   // 音色と曲ごとの設定（旧 AU 版と同じく、パラメータの後に読む）
   mKernel->RestoreStateFromDict(dict);
+  MarkLinkDirty();
 
   OnRestoreState();
   return noErr;

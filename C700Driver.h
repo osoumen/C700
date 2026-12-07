@@ -113,6 +113,8 @@ public:
 	int			GetKeyMap( int bank, int key, int slot = 0 ) const { return mKeyMap[slot][bank][key]; }
 	const InstParams	*getVP(int pg, int slot = 0) const { return &mVPset[slot][pg]; }
 	void		SetVPSet( InstParams *vp, int slot = 0 );
+    // 枠の音色の表だけを差し替える（チャンネルの状態は変えない）。NULL ならその枠は鳴らさない
+    void        ReplaceVPSet( const InstParams *vp, int slot ) { mVPset[slot] = vp; }
     // 枠 slot のプログラム prog の波形を置く DIR の番号。連携していなければプログラム番号と同じ
     void        SetSrcn( int slot, int prog, int srcn ) { mSrcnMap[slot][prog] = srcn; }
     int         GetSrcn( int slot, int prog ) const { return mSrcnMap[slot][prog]; }
@@ -226,6 +228,7 @@ private:
     // CCでいじれるのはリアルタイムコントロールが必要なものが中心で、全プリセットパラメータではない
     // ノートオン毎に切り替われば良いものはKernelでVoiceParamを直接書き換えるようになっている
     virtual void		handleAllNotesOff();
+    virtual void		handleAllNotesOffInSlot(int slot);
     virtual void		handleAllSoundOff(int ch);
     virtual void		handleResetAllControllers(int ch);
     

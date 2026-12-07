@@ -234,6 +234,7 @@ tresult PLUGIN_API C700Plugin::setState(IBStream* state)
     // 旧 VST2 版のチャンク。パラメータは正規化値で入っている
     RestoreScope restoring(*this);
     mKernel->RestoreStateChunk(vst2.chunk, vst2.chunkSize, vst2.isPreset, SetNormalizedParamFunc, this);
+    MarkLinkDirty();
     UpdateParams(this, vst2.bypass ? 1 : 0);
     OnRestoreState();
     return kResultOk;

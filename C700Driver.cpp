@@ -172,6 +172,18 @@ void C700Driver::handleAllNotesOff()
 }
 
 //-----------------------------------------------------------------------------
+void C700Driver::handleAllNotesOffInSlot(int slot)
+{
+    // 枠のチャンネルのボイスだけをキーオフする（handleAllNotesOff の枠ごと版）
+    for ( int v=0; v<kMaximumVoices; v++ ) {
+        if (LinkSlotOfChannel(GetVoiceMidiCh(v)) == slot) {
+            mKeyOffFlag |= 1 << v;
+            mKeyOnFlag &= ~(1 << v);
+        }
+    }
+}
+
+//-----------------------------------------------------------------------------
 void C700Driver::handleAllSoundOff(int ch)
 {
     // CC120: そのチャンネルのボイスを止める（ReleaseAllVoices はボイスの管理から外すだけで、音は止めない）。

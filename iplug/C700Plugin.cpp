@@ -68,6 +68,8 @@ void C700Plugin::OnIdle()
 {
   if (mLinkMode != c700link::kModeOff)
     UpdateLatency();
+  // 親なら子の音色と設定を写す。親をやめたら写したものを片付ける
+  SyncLinkedChildren();
 }
 
 // 入力はサイドチェーン専用（config.h の PLUG_CHANNEL_IO）
@@ -82,6 +84,14 @@ void C700Plugin::GetBusName(ERoute direction, int busIdx, int nBuses, WDL_String
 void C700Plugin::OnParamChange(int paramIdx)
 {
   mKernel->SetParameter(paramIdx, static_cast<float>(GetParam(paramIdx)->Value()));
+
+  // 連携の子なら、枠ごとのパラメータの変更を親に送る（ProcessLinkChild でイベントにする）。
+  // オートメーションはオーディオスレッドから、GUI の操作はメインスレッドから来るので、値は atomic に置く
+  if (IsSlotParam(paramIdx))
+  {
+    mLinkParamValue[paramIdx].store(static_cast<float>(GetParam(paramIdx)->Value()), std::memory_order_relaxed);
+    mLinkParamDirty.fetch_or(uint64_t(1) << paramIdx, std::memory_order_release);
+  }
 
   if (paramIdx == kParam_alwaysDelayNote)
     UpdateLatency();
@@ -135,6 +145,7 @@ void C700Plugin::SetPropertyValue(int propId, double value)
     mKernel->SetPropertyDoubleValue(propId, value);
   else
     mKernel->SetPropertyValue(propId, static_cast<float>(value));
+  MarkLinkDirty();
 }
 
 std::string C700Plugin::GetPropertyString(int propId)
@@ -152,6 +163,7 @@ void C700Plugin::SetPropertyString(int propId, const char* str)
   if (!str)
     str = "";
   mKernel->SetPropertyPtrValue(propId, str, static_cast<int>(strlen(str)) + 1);
+  MarkLinkDirty();
 }
 
 int C700Plugin::GetBRRSampleCount()
@@ -167,12 +179,18 @@ void C700Plugin::GetBRRData(const unsigned char** data, int* size)
   *size = brr ? brr->size : 0;
 }
 
-bool C700Plugin::LoadFileToCurrentProgram(const char* path, bool preemphasis) { return mFileOps->LoadToCurrentProgram(path, preemphasis); }
-void C700Plugin::LoadKhaos() { mFileOps->LoadKhaos(); }
-void C700Plugin::UnloadCurrentProgram() { mFileOps->Unload(); }
+// 音色を変える操作は、連携の子なら親に知らせる（MarkLinkDirty）
+bool C700Plugin::LoadFileToCurrentProgram(const char* path, bool preemphasis)
+{
+  const bool ok = mFileOps->LoadToCurrentProgram(path, preemphasis);
+  MarkLinkDirty();
+  return ok;
+}
+void C700Plugin::LoadKhaos() { mFileOps->LoadKhaos(); MarkLinkDirty(); }
+void C700Plugin::UnloadCurrentProgram() { mFileOps->Unload(); MarkLinkDirty(); }
 std::string C700Plugin::DefaultSaveName(const char* ext) { return mFileOps->DefaultSaveName(ext); }
-void C700Plugin::AutoCalcSampleRate() { mFileOps->AutoCalcSampleRate(); }
-void C700Plugin::AutoCalcBaseKey() { mFileOps->AutoCalcBaseKey(); }
+void C700Plugin::AutoCalcSampleRate() { mFileOps->AutoCalcSampleRate(); MarkLinkDirty(); }
+void C700Plugin::AutoCalcBaseKey() { mFileOps->AutoCalcBaseKey(); MarkLinkDirty(); }
 
 bool C700Plugin::LoadSongPlayerCode(const char* path)
 {
@@ -267,7 +285,7 @@ void C700Plugin::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     if (mLinkWasParent)
     {
       for (int i = 0; i < mNumPending; i++)
-        DispatchToKernel(mPending[i].status, mPending[i].d1, mPending[i].d2, 0);
+        DispatchLinkEvent(mPending[i], 0);
       mNumPending = 0;
       mLinkWasParent = false;
     }
@@ -303,10 +321,10 @@ void C700Plugin::HandleMidi(int status, int d1, int d2, int frame)
   mLinkIn.Push(e);
 }
 
-void C700Plugin::DispatchToKernel(int status, int d1, int d2, int frame)
+void C700Plugin::DispatchToKernel(int status, int d1, int d2, int frame, int slot)
 {
-  // 旧 VST2 版の processEvents と同じ割り当て
-  const int ch = status & 0x0f;
+  // 旧 VST2 版の processEvents と同じ割り当て。子のイベントは子の枠のチャンネルにする
+  const int ch = ((slot & 0x0f) << 4) | (status & 0x0f);
   d1 &= 0x7f;
   d2 &= 0x7f;
 

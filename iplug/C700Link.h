@@ -19,6 +19,9 @@
 #include <atomic>
 #include <cstdint>
 #include <climits>
+#include <mutex>
+
+class C700Kernel;
 
 namespace c700link
 {
@@ -53,7 +56,12 @@ namespace c700link
     int64_t pos = kImmediate;   // タイムライン上のサンプル位置
     int32_t frame = 0;          // 受けたブロックの中の位置（pos が kImmediate のときに使う）
     uint8_t status = 0, d1 = 0, d2 = 0;
+    uint8_t slot = 0;           // 親のドライバでの枠（0 = 親、1〜 = 子のキューの番号 + 1）。親が受け取るときに付ける
+    float value = 0;            // パラメータのイベント（status が kParamStatus）のときの値。d1 がパラメータの番号
   };
+
+  // 子のパラメータの変更を送るイベントの status（MIDI のチャンネルメッセージには無い値）
+  constexpr uint8_t kParamStatus = 0xff;
 
   class EventQueue
   {
@@ -95,6 +103,13 @@ namespace c700link
     std::atomic<int> portOwner[kMaxChildren];   // 子のインスタンス番号（0 = 空き）
     EventQueue ports[kMaxChildren];             // 子 → 親
 
+    // 子の音色（メインスレッドで読み書きする。mutex で守る）。
+    // 子は自分のカーネルを登録し、音色を変えたら世代を進める。親は定期処理で世代を見て、変わっていれば読み直す。
+    // 子の枠ごとのパラメータ（Program、Velocity など）は、つないだときに定期処理で読み、そのあとの変更はイベントで送る
+    std::mutex mutex;
+    C700Kernel* childKernel[kMaxChildren] = {};   // mutex
+    std::atomic<int> instGen[kMaxChildren];      // 音色（波形とプログラムの設定）の世代。登録し直したときも進める
+
     // 状態の表示用
     std::atomic<int> lateEvents{0};      // 親が鳴らす位置を過ぎてから届いたイベントの数
     std::atomic<int> droppedEvents{0};   // キューが満杯で捨てたイベントの数
@@ -104,6 +119,8 @@ namespace c700link
     {
       for (auto& o : portOwner)
         o.store(0);
+      for (int i = 0; i < kMaxChildren; i++)
+        instGen[i].store(0);
     }
   };
 

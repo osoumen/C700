@@ -198,6 +198,28 @@ void MidiDriverBase::AllNotesOff()
 }
 
 //-----------------------------------------------------------------------------
+void MidiDriverBase::AllNotesOffInSlot(int ch)
+{
+    const int slot = LinkSlotOfChannel(ch);
+    bool othersHaveNotes = false;
+    for (int c=0; c<kNumDriverChannels; c++) {
+        if (LinkSlotOfChannel(c) != slot && mVoiceManager.GetNoteOns(c) > 0) {
+            othersHaveNotes = true;
+            break;
+        }
+    }
+    if (!othersHaveNotes) {
+        AllNotesOff();
+        return;
+    }
+    // 他の枠の音は残し、この枠のチャンネルのボイスだけを止める
+    for (int c=slot * kChannelsPerSlot; c<(slot + 1) * kChannelsPerSlot; c++) {
+        mVoiceManager.ReleaseAllVoices(c);
+    }
+    handleAllNotesOffInSlot(slot);
+}
+
+//-----------------------------------------------------------------------------
 void MidiDriverBase::EnqueueMidiEvent(const MIDIEvt *evt)
 {
     MutexLock(mMIDIEvtMtx);
@@ -278,7 +300,8 @@ bool MidiDriverBase::doImmediateEvents( const MIDIEvt *evt )
 			if (isPatchLoaded(dEvt.ch, dEvt.data1)) {
 				bool legato = false;
 				//ボイスを確保して再生準備状態にする
-				int	v = isMonoMode(dEvt.ch, dEvt.data1) ? (dEvt.ch & 0x07):-1;
+				// モノモードのボイスはチャンネルごとに固定。連携の枠ごとにずらす（枠 0 は ch & 7 のまま）
+				int	v = isMonoMode(dEvt.ch, dEvt.data1) ? (((dEvt.ch & 0x0f) + LinkSlotOfChannel(dEvt.ch)) & 0x07):-1;
 				
 				int releasedCh;
 				v = mVoiceManager.AllocVoice(getKeyOnPriority(dEvt.ch, dEvt.data1), dEvt.ch, dEvt.uniqueID,
@@ -478,7 +501,7 @@ void MidiDriverBase::handleControlChange( int ch, int controlNum, int value )
             break;
             
         case 123://All Note Off
-            AllNotesOff();
+            AllNotesOffInSlot(ch);
             break;
             
         default:

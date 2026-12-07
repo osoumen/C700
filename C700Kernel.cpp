@@ -1433,10 +1433,12 @@ void C700Kernel::HandleAllNotesOff( int ch, int inFrame )
 void C700Kernel::HandleAllSoundOff( int ch, int inFrame )
 {
     HandleControlChange( ch, 120, 0, inFrame );
-	// ノートオンインジケータ初期化
-    mOnNotes[ch] = 0;
-    if ( propertyNotifyFunc ) {
-        propertyNotifyFunc( kAudioUnitCustomProperty_NoteOnTrack_1+ch, propNotifyUserData );
+	// ノートオンインジケータ初期化（表示があるのは自分の 16 チャンネルだけ。連携の子の枠のチャンネルには無い）
+    if ( ch >= 0 && ch < 16 ) {
+        mOnNotes[ch] = 0;
+        if ( propertyNotifyFunc ) {
+            propertyNotifyFunc( kAudioUnitCustomProperty_NoteOnTrack_1+ch, propNotifyUserData );
+        }
     }
 }
 

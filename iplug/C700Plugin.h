@@ -9,7 +9,9 @@
 
 #include <atomic>
 #include <map>
+#include <memory>
 #include <string>
+#include <vector>
 
 class C700Kernel;
 class C700FileOps;
@@ -78,7 +80,8 @@ private:
 
   // MIDI イベントの入口。連携していなければカーネルに渡し、していれば mLinkIn に積んで ProcessBlock で振り分ける
   void HandleMidi(int status, int d1, int d2, int frame);
-  void DispatchToKernel(int status, int d1, int d2, int frame);
+  // slot は親のドライバでの枠（0 = 自分、1〜 = 子）。チャンネルは slot * 16 + MIDI ch になる
+  void DispatchToKernel(int status, int d1, int d2, int frame, int slot = 0);
 
   // 複数インスタンスの連携（試作。C700Link.h）
   void ApplyLinkSettings();               // 設定を変えたあとに呼ぶ（UI スレッドか状態の復元から）
@@ -91,6 +94,42 @@ private:
   void ProcessLinkDelayed(int group, int nFrames, int64_t delay, bool drainChildren);
   int LinkLatencySamples() const;
   void PutLinkState(ChunkReader* chunk) const;
+
+  // 子: 音色が変わったことを親に知らせる（グループの世代を進める）
+  void MarkLinkDirty();
+  // 子の枠ごとのパラメータか（親の値を使う全体のパラメータではないもの）
+  static bool IsSlotParam(int paramIdx);
+  // 親: 子の枠ごとのパラメータを、自分のドライバの子の枠に設定する
+  void ApplySlotParam(int slot, int paramIdx, float value, int frame = 0);
+  // 連携のイベント（MIDI か子のパラメータの変更）をカーネルに渡す
+  void DispatchLinkEvent(const c700link::Event& e, int frame);
+  void RegisterLinkChild(int group, int port, bool reg);
+
+  // 親: 子の音色と設定を、自分のドライバの子の枠に写す（メインスレッド。OnIdle から）
+  struct LinkedInsts
+  {
+    InstParams vp[128];
+    std::vector<unsigned char> brr[128];
+  };
+  struct LinkedSlot
+  {
+    bool active = false;
+    int instGen = -1;
+    std::unique_ptr<LinkedInsts> insts;
+    int srcn[128];                        // 波形番号。-1 = 波形なし、-2 = 波形はあるが番号が足りない
+    LinkedSlot() { for (auto& n : srcn) n = -1; }
+  };
+  void SyncLinkedChildren();
+  void UpdateLinkedInstruments(int port, const InstParams* src);
+  void UpdateLinkedParams(int port, C700Kernel* child);
+  void RemoveLinkedSlot(int port);
+  void RemoveAllLinkedSlots();
+  int AllocLinkSrcn();
+  LinkedSlot mLinkedSlots[c700link::kMaxChildren];   // 添え字は子のキューの番号。ドライバの枠は + 1
+  bool mLinkSrcnUsed[256] = {};
+  int mLinkSrcnShortage = 0;                          // 波形番号が足りずに鳴らせない子の波形の数
+  struct RetiredInsts { double time; std::unique_ptr<LinkedInsts> insts; };
+  std::vector<RetiredInsts> mRetiredInsts;            // 差し替えた音色。鳴っているボイスが波形を指していることがあるので、しばらく残す
   void RestoreLinkState(const uint8_t* data, int size);
 
   const int mInstanceId = c700link::NewInstanceId();
@@ -103,6 +142,10 @@ private:
   // オーディオスレッドが読む設定: 役割 | グループ << 4 | キュー << 8 | チャンネル << 16。0 なら連携しない
   std::atomic<int> mLinkActive{0};
   std::atomic<int> mLinkDelay{0};
+  // 子: 変わった枠ごとのパラメータ。どのスレッドからでも書き、オーディオスレッドで親へのイベントにする
+  std::atomic<float> mLinkParamValue[kNumberOfParameters];
+  std::atomic<uint64_t> mLinkParamDirty{0};
+  static_assert(kNumberOfParameters <= 64, "mLinkParamDirty");
 
   // オーディオスレッドだけが使う
   c700link::EventQueue mLinkIn;           // このインスタンスが受けた MIDI イベント

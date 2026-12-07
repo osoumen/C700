@@ -2,6 +2,7 @@
 #include "C700Kernel.h"   // iPlug2 のヘッダより先に読み込む（C700Plugin.cpp 参照）
 #include "C700Plugin.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -38,9 +39,15 @@ void C700Plugin::ReleaseLink()
 {
   const int active = mLinkActive.exchange(0);
   if (Role(active) == kModeParent)
+  {
     ReleaseParent(GroupOf(active), mInstanceId);
+    RemoveAllLinkedSlots();
+  }
   else if (Role(active) == kModeChild)
+  {
+    RegisterLinkChild(GroupOf(active), PortOf(active), false);
     ReleasePort(GroupOf(active), PortOf(active), mInstanceId);
+  }
   mLinkPort = -1;
 }
 
@@ -68,7 +75,10 @@ void C700Plugin::ApplyLinkSettings()
   {
     mLinkPort = ClaimPort(mLinkGroup, mInstanceId);
     if (mLinkPort >= 0)
+    {
       active = kModeChild | (mLinkGroup << 4) | (mLinkPort << 8) | (mLinkChannel << 16);
+      RegisterLinkChild(mLinkGroup, mLinkPort, true);
+    }
     else
       mLinkClaimFailed = true;
   }
@@ -98,6 +108,8 @@ std::string C700Plugin::LinkStatus() const
       snprintf(buf, sizeof(buf), "Parent of group %d: children %d, late %d, dropped %d, min slack %s, SC %s",
                group, CountChildren(mLinkGroup), g.lateEvents.load(), g.droppedEvents.load(), slackStr,
                IsChannelConnected(ERoute::kInput, 0) ? "on" : "off");
+      if (mLinkSrcnShortage > 0)
+        snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), ", %d samples not loaded", mLinkSrcnShortage);
       break;
     }
     case kModeChild:
@@ -155,6 +167,23 @@ bool C700Plugin::ProcessLinkChild(int group, int port, int nFrames)
   mNumPending = 0;
 
   Event e;
+
+  // 枠ごとのパラメータの変更。単独で動くときと同じく、ブロックの先頭で効く（MIDI イベントより先に積む）
+  const uint64_t dirty = mLinkParamDirty.exchange(0, std::memory_order_acquire);
+  for (int id = 0; dirty && id < kNumberOfParameters; id++)
+  {
+    if (!(dirty & (uint64_t(1) << id)))
+      continue;
+    Event pe;
+    pe.pos = running ? pos0 : kImmediate;
+    pe.frame = 0;
+    pe.status = kParamStatus;
+    pe.d1 = static_cast<uint8_t>(id);
+    pe.value = mLinkParamValue[id].load(std::memory_order_relaxed);
+    if (!g.ports[port].Push(pe))
+      g.droppedEvents.fetch_add(1, std::memory_order_relaxed);
+  }
+
   while (mLinkIn.Pop(e))
   {
     e.pos = running ? pos0 + e.frame : kImmediate;
@@ -189,7 +218,7 @@ void C700Plugin::ProcessLinkDelayed(int group, int nFrames, int64_t delay, bool 
   auto add = [&](const Event& e) {
     if (mNumPending >= kMaxPending)
     {
-      DispatchToKernel(e.status, e.d1, e.d2, 0);
+      DispatchLinkEvent(e, 0);
       g.droppedEvents.fetch_add(1, std::memory_order_relaxed);
       return;
     }
@@ -215,6 +244,7 @@ void C700Plugin::ProcessLinkDelayed(int group, int nFrames, int64_t delay, bool 
     for (int p = 0; p < kMaxChildren; p++)
       while (g.ports[p].Pop(e))
       {
+        e.slot = static_cast<uint8_t>(p + 1);   // 子の枠で鳴らす
         // 届いた時点で、鳴らす位置まで何サンプル残っていたか（状態の表示用）
         if (running && e.pos != kImmediate)
         {
@@ -255,7 +285,7 @@ void C700Plugin::ProcessLinkDelayed(int group, int nFrames, int64_t delay, bool 
       frame = 0;   // 飛ぶ前の先の位置のイベント（ノートオフなど）が残らないように、すぐ鳴らす
 
     if (frame >= 0)
-      DispatchToKernel(ev.status, ev.d1, ev.d2, frame);
+      DispatchLinkEvent(ev, frame);
     else
       mPending[keep++] = ev;
   }
@@ -297,4 +327,273 @@ void C700Plugin::RestoreLinkState(const uint8_t* data, int size)
     pos += 8 + len;
   }
   ApplyLinkSettings();
+}
+
+// ---------------------------------------------------------------------------
+// 子の音色と設定を親に写す（メインスレッド）
+
+namespace
+{
+  double NowSeconds()
+  {
+    using namespace std::chrono;
+    return duration<double>(steady_clock::now().time_since_epoch()).count();
+  }
+
+  // 子の波形に割り当てる波形番号の範囲。親の自分の音色は今までどおりプログラム番号（0〜127）なので、
+  // それと重ならない 128〜255 を使う
+  const int kChildSrcnFirst = 128;
+  const int kChildSrcnEnd = 256;
+
+  // 差し替えた音色を残しておく時間。Old / Relaxed エンジンは、鳴っているボイスが波形のメモリを直接指している
+  const double kRetireSeconds = 10.0;
+}
+
+// 子: 自分のカーネルをグループに登録する（親が音色と設定を読む）
+void C700Plugin::RegisterLinkChild(int group, int port, bool reg)
+{
+  if (port < 0 || port >= kMaxChildren)
+    return;
+  Group& g = GetGroup(group);
+  std::lock_guard<std::mutex> lock(g.mutex);
+  g.childKernel[port] = reg ? mKernel : nullptr;
+  g.instGen[port].fetch_add(1);
+}
+
+// 子: 音色が変わったことを親に知らせる
+void C700Plugin::MarkLinkDirty()
+{
+  const int active = mLinkActive.load(std::memory_order_acquire);
+  if (Role(active) != kModeChild)
+    return;
+  const int port = PortOf(active);
+  if (port < kMaxChildren)
+    GetGroup(GroupOf(active)).instGen[port].fetch_add(1);
+}
+
+int C700Plugin::AllocLinkSrcn()
+{
+  for (int i = kChildSrcnFirst; i < kChildSrcnEnd; i++)
+    if (!mLinkSrcnUsed[i])
+    {
+      mLinkSrcnUsed[i] = true;
+      return i;
+    }
+  return -1;
+}
+
+// 親: 子の音色を写し、波形を自分の RAM に置く
+void C700Plugin::UpdateLinkedInstruments(int port, const InstParams* src)
+{
+  LinkedSlot& s = mLinkedSlots[port];
+  const int slot = port + 1;
+  C700Driver* drv = mKernel->GetDriver();
+  auto ni = std::unique_ptr<LinkedInsts>(new LinkedInsts());
+
+  for (int prog = 0; prog < 128; prog++)
+  {
+    InstParams& vp = ni->vp[prog];
+    vp = src[prog];
+    if (src[prog].brrData() && src[prog].brrSize() > 0)
+      ni->brr[prog].assign(src[prog].brrData(), src[prog].brrData() + src[prog].brrSize());
+    // 波形は自分のコピーを指す（子のメモリは子が自由に解放する）
+    BRRData copy;
+    copy.data = ni->brr[prog].empty() ? nullptr : ni->brr[prog].data();
+    copy.size = static_cast<int>(ni->brr[prog].size());
+    vp.setBRRData(&copy);
+
+    const bool had = s.srcn[prog] >= 0;
+    if (vp.hasBrrData())
+    {
+      bool changed = !had || !s.insts || s.insts->brr[prog] != ni->brr[prog] || s.insts->vp[prog].lp != vp.lp;
+      if (!had)
+        s.srcn[prog] = AllocLinkSrcn();
+      if (s.srcn[prog] >= 0)
+      {
+        if (changed)
+          drv->SetBrrSample(s.srcn[prog], vp.brrData(), vp.brrSize(), vp.lp);
+        drv->SetSrcn(slot, prog, s.srcn[prog]);
+      }
+      else
+      {
+        // 波形番号が足りない。鳴らさない（波形が無いものとして扱う）
+        s.srcn[prog] = -2;
+        const BRRData none;
+        vp.setBRRData(&none);
+      }
+    }
+    else if (had)
+    {
+      drv->DelBrrSample(s.srcn[prog]);
+      mLinkSrcnUsed[s.srcn[prog]] = false;
+      s.srcn[prog] = -1;
+    }
+    else
+      s.srcn[prog] = -1;
+  }
+
+  if (s.insts)
+  {
+    drv->ReplaceVPSet(ni->vp, slot);
+    mRetiredInsts.push_back({ NowSeconds(), std::move(s.insts) });
+  }
+  else
+    drv->SetVPSet(ni->vp, slot);   // 初めて: チャンネルの状態もこの表で初期化する
+  drv->RefreshKeyMap(slot);
+  s.insts = std::move(ni);
+
+  mLinkSrcnShortage = 0;
+  for (auto& ls : mLinkedSlots)
+    for (int n : ls.srcn)
+      if (n == -2)
+        mLinkSrcnShortage++;
+}
+
+// 子の枠ごとのパラメータ。Velocity、Bend Range、Vibrato、Multi Bank、各チャンネルのプログラムとモジュレーション
+bool C700Plugin::IsSlotParam(int id)
+{
+  switch (id)
+  {
+    case kParam_velocity:
+    case kParam_bendrange:
+    case kParam_vibrate:
+    case kParam_vibdepth2:
+    case kParam_bankAmulti:
+    case kParam_bankBmulti:
+    case kParam_bankCmulti:
+    case kParam_bankDmulti:
+    case kParam_program:
+    case kParam_vibdepth:
+      return true;
+    default:
+      return (id >= kParam_program_2 && id <= kParam_program_16) || (id >= kParam_vibdepth_2 && id <= kParam_vibdepth_16);
+  }
+}
+
+// 親: 子の枠ごとのパラメータを設定する。C700Kernel::SetParameter の同じパラメータの処理の、枠ごと版
+void C700Plugin::ApplySlotParam(int slot, int id, float value, int frame)
+{
+  C700Driver* drv = mKernel->GetDriver();
+  const int ch0 = slot * 16;
+  switch (id)
+  {
+    case kParam_velocity:
+      switch (static_cast<int>(value))
+      {
+        case 0: drv->SetVelocityMode(kVelocityMode_Constant, slot); break;
+        case 2: drv->SetVelocityMode(kVelocityMode_Linear, slot); break;
+        default: drv->SetVelocityMode(kVelocityMode_Square, slot); break;
+      }
+      break;
+    case kParam_bendrange: drv->SetPBRange(value, slot); break;
+    case kParam_vibrate: drv->SetVibFreq(ch0, value); break;
+    case kParam_vibdepth2: drv->SetVibDepth(ch0, value); break;
+    case kParam_bankAmulti: drv->SetMultiMode(0, value != 0, slot); break;
+    case kParam_bankBmulti: drv->SetMultiMode(1, value != 0, slot); break;
+    case kParam_bankCmulti: drv->SetMultiMode(2, value != 0, slot); break;
+    case kParam_bankDmulti: drv->SetMultiMode(3, value != 0, slot); break;
+    case kParam_program: mKernel->HandleProgramChange(ch0, static_cast<int>(value), frame); break;
+    case kParam_vibdepth: mKernel->HandleControlChange(ch0, 1, static_cast<int>(value), frame); break;
+    default:
+      if (id >= kParam_program_2 && id <= kParam_program_16)
+        mKernel->HandleProgramChange(ch0 + id - kParam_program_2 + 1, static_cast<int>(value), frame);
+      else if (id >= kParam_vibdepth_2 && id <= kParam_vibdepth_16)
+        mKernel->HandleControlChange(ch0 + id - kParam_vibdepth_2 + 1, 1, static_cast<int>(value), frame);
+      break;
+  }
+}
+
+void C700Plugin::DispatchLinkEvent(const Event& e, int frame)
+{
+  if (e.status == kParamStatus)
+  {
+    if (e.slot > 0)   // 親自身のパラメータはイベントにしない
+      ApplySlotParam(e.slot, e.d1, e.value, frame);
+  }
+  else
+    DispatchToKernel(e.status, e.d1, e.d2, frame, e.slot);
+}
+
+// 親: つないだときに、子の枠ごとのパラメータを全部写す（そのあとの変更はイベントで届く）
+void C700Plugin::UpdateLinkedParams(int port, C700Kernel* child)
+{
+  for (int id = 0; id < kNumberOfParameters; id++)
+    if (IsSlotParam(id))
+      ApplySlotParam(port + 1, id, child->GetParameter(id));
+}
+
+// 親: 子の枠を片付ける（子が外れたとき）
+void C700Plugin::RemoveLinkedSlot(int port)
+{
+  LinkedSlot& s = mLinkedSlots[port];
+  if (!s.active)
+    return;
+  const int slot = port + 1;
+  C700Driver* drv = mKernel->GetDriver();
+  for (int ch = 0; ch < 16; ch++)
+    mKernel->HandleControlChange(slot * 16 + ch, 120, 0, 0);   // その枠の音を止める
+  drv->ReplaceVPSet(nullptr, slot);
+  for (int prog = 0; prog < 128; prog++)
+  {
+    if (s.srcn[prog] >= 0)
+    {
+      drv->DelBrrSample(s.srcn[prog]);
+      mLinkSrcnUsed[s.srcn[prog]] = false;
+    }
+    s.srcn[prog] = -1;
+  }
+  if (s.insts)
+    mRetiredInsts.push_back({ NowSeconds(), std::move(s.insts) });
+  s.active = false;
+  s.instGen = -1;
+}
+
+void C700Plugin::RemoveAllLinkedSlots()
+{
+  for (int port = 0; port < kMaxChildren; port++)
+    RemoveLinkedSlot(port);
+  mLinkSrcnShortage = 0;
+}
+
+// 親: 子の音色と設定の世代を見て、変わっていれば写し直す。OnIdle から呼ぶ
+void C700Plugin::SyncLinkedChildren()
+{
+  const double now = NowSeconds();
+  for (size_t i = 0; i < mRetiredInsts.size();)
+  {
+    if (now - mRetiredInsts[i].time > kRetireSeconds)
+      mRetiredInsts.erase(mRetiredInsts.begin() + i);
+    else
+      i++;
+  }
+
+  const int active = mLinkActive.load();
+  if (Role(active) != kModeParent)
+  {
+    RemoveAllLinkedSlots();
+    return;
+  }
+
+  Group& g = GetGroup(GroupOf(active));
+  std::lock_guard<std::mutex> lock(g.mutex);
+  for (int port = 0; port < kMaxChildren; port++)
+  {
+    LinkedSlot& s = mLinkedSlots[port];
+    C700Kernel* child = g.childKernel[port];
+    if (!child)
+    {
+      RemoveLinkedSlot(port);
+      continue;
+    }
+    const bool first = !s.active;
+    s.active = true;
+    const int ig = g.instGen[port].load();
+    if (first || ig != s.instGen)
+    {
+      s.instGen = ig;
+      UpdateLinkedInstruments(port, child->GetVP());
+    }
+    if (first)
+      UpdateLinkedParams(port, child);
+  }
 }
