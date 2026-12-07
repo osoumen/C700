@@ -264,7 +264,7 @@ tresult PLUGIN_API C700Plugin::process(ProcessData& data)
         if (queue->getPoint(p, offset, value) != kResultTrue)
           continue;
         const int pg = static_cast<int>(std::lround(value * (kNumPrograms - 1)));
-        mKernel->HandleProgramChange(ch, pg, offset < 0 ? 0 : offset);
+        HandleMidi(0xc0 | ch, pg, 0, offset < 0 ? 0 : offset);
       }
     }
   }

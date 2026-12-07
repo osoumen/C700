@@ -6,6 +6,7 @@
 #include "C700UI.h"
 #include "IPlug_include_in_plug_src.h"
 
+#include <cmath>
 #include <cstring>
 
 C700Plugin::C700Plugin(const InstanceInfo& info)
@@ -51,6 +52,7 @@ C700Plugin::C700Plugin(const InstanceInfo& info)
 
 C700Plugin::~C700Plugin()
 {
+  ReleaseLink();
   delete mFileOps;
   delete mKernel;
 }
@@ -59,6 +61,22 @@ void C700Plugin::OnReset()
 {
   mKernel->SetSampleRate(GetSampleRate());
   UpdateLatency();
+}
+
+// メインスレッドの定期的な呼び出し。子は親の遅延が変わるとレイテンシが変わるので、ここで知らせ直す
+void C700Plugin::OnIdle()
+{
+  if (mLinkMode != c700link::kModeOff)
+    UpdateLatency();
+}
+
+// 入力はサイドチェーン専用（config.h の PLUG_CHANNEL_IO）
+void C700Plugin::GetBusName(ERoute direction, int busIdx, int nBuses, WDL_String& str) const
+{
+  if (direction == ERoute::kInput)
+    str.Set("Link Sidechain");
+  else
+    Plugin::GetBusName(direction, busIdx, nBuses, str);
 }
 
 void C700Plugin::OnParamChange(int paramIdx)
@@ -75,7 +93,9 @@ void C700Plugin::OnParamChange(int paramIdx)
 // （Cubase の UI が重くなる）
 void C700Plugin::UpdateLatency()
 {
-  const int latency = static_cast<int>(mKernel->GetProcessDelayTime() * GetSampleRate());
+  int latency = static_cast<int>(mKernel->GetProcessDelayTime() * GetSampleRate());
+  // 連携の親は、子のイベントを待つために決まった時間だけ遅れて鳴らす。子も同じだけ知らせる（C700Link.h）
+  latency += LinkLatencySamples();
   if (latency != GetLatency())
     SetLatency(latency);
 }
@@ -85,6 +105,14 @@ void C700Plugin::UpdateLatency()
 
 double C700Plugin::GetPropertyValue(int propId)
 {
+  switch (propId)
+  {
+    case c700link::kProp_Mode: return mLinkMode;
+    case c700link::kProp_Group: return mLinkGroup;
+    case c700link::kProp_Channel: return mLinkChannel;
+    case c700link::kProp_Delay: return mLinkDelayIndex;
+    default: break;
+  }
   auto it = mPropertyParams.find(propId);
   if (it != mPropertyParams.end() && it->second.dataType == propertyDataTypeDouble)
     return mKernel->GetPropertyDoubleValue(propId);
@@ -93,6 +121,15 @@ double C700Plugin::GetPropertyValue(int propId)
 
 void C700Plugin::SetPropertyValue(int propId, double value)
 {
+  const int iv = static_cast<int>(std::lround(value));
+  switch (propId)
+  {
+    case c700link::kProp_Mode: mLinkMode = iv; ApplyLinkSettings(); return;
+    case c700link::kProp_Group: mLinkGroup = iv; ApplyLinkSettings(); return;
+    case c700link::kProp_Channel: mLinkChannel = iv; ApplyLinkSettings(); return;
+    case c700link::kProp_Delay: mLinkDelayIndex = iv; ApplyLinkSettings(); return;
+    default: break;
+  }
   auto it = mPropertyParams.find(propId);
   if (it != mPropertyParams.end() && it->second.dataType == propertyDataTypeDouble)
     mKernel->SetPropertyDoubleValue(propId, value);
@@ -102,6 +139,10 @@ void C700Plugin::SetPropertyValue(int propId, double value)
 
 std::string C700Plugin::GetPropertyString(int propId)
 {
+  if (propId == c700link::kProp_Status)
+    return LinkStatus();
+  if (propId == c700link::kProp_Hint)
+    return LinkHint();
   const char* str = static_cast<const char*>(mKernel->GetPropertyPtrValue(propId));
   return str ? std::string(str) : std::string();
 }
@@ -196,35 +237,91 @@ void C700Plugin::ParameterSetFunc(int paramID, float value, void* userData)
 
 void C700Plugin::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
 {
+  std::memset(outputs[0], 0, nFrames * sizeof(sample));
+  std::memset(outputs[1], 0, nFrames * sizeof(sample));
+
+  // 複数インスタンスの連携（C700Link.h）
+  const int link = mLinkActive.load(std::memory_order_acquire);
+  const int role = link & 0xf;
+  const int group = (link >> 4) & 0xf;
+  if (role == c700link::kModeChild)
+  {
+    if (ProcessLinkChild(group, (link >> 8) & 0xff, nFrames))
+    {
+      // 親が鳴らすので、自分は鳴らさない
+      mLinkWasParent = false;
+      return;
+    }
+    // 親がいなければ自分で鳴らす。知らせているレイテンシ（親の遅延の分を含む）に合わせて遅らせる
+    ProcessLinkDelayed(group, nFrames, c700link::GetGroup(group).delay.load(std::memory_order_relaxed), false);
+    mLinkWasParent = true;
+  }
+  else if (role == c700link::kModeParent)
+  {
+    ProcessLinkDelayed(group, nFrames, mLinkDelay.load(std::memory_order_relaxed), true);
+    mLinkWasParent = true;
+  }
+  else
+  {
+    // 連携していない、または親のいない子。親をやめたときに残っていたイベントもここで鳴らす
+    if (mLinkWasParent)
+    {
+      for (int i = 0; i < mNumPending; i++)
+        DispatchToKernel(mPending[i].status, mPending[i].d1, mPending[i].d2, 0);
+      mNumPending = 0;
+      mLinkWasParent = false;
+    }
+    c700link::Event e;
+    while (mLinkIn.Pop(e))
+      DispatchToKernel(e.status, e.d1, e.d2, e.frame < nFrames ? e.frame : nFrames - 1);
+  }
+
   mKernel->SetTempo(GetTempo());
   mKernel->SetCurrentSampleInTimeLine(GetPPQPos());
   mKernel->SetIsPlaying(GetTransportIsRunning());
-
-  std::memset(outputs[0], 0, nFrames * sizeof(sample));
-  std::memset(outputs[1], 0, nFrames * sizeof(sample));
   mKernel->Render(nFrames, outputs);
 }
 
 void C700Plugin::ProcessMidiMsg(const IMidiMsg& msg)
 {
-  // 旧 VST2 版の processEvents と同じ割り当て
-  const int ch = msg.Channel();
-  const int d1 = msg.mData1 & 0x7f;
-  const int d2 = msg.mData2 & 0x7f;
-  const int frame = msg.mOffset;
+  HandleMidi(msg.mStatus, msg.mData1, msg.mData2, msg.mOffset);
+}
 
-  switch (msg.StatusMsg())
+void C700Plugin::HandleMidi(int status, int d1, int d2, int frame)
+{
+  if (mLinkActive.load(std::memory_order_acquire) == 0)
   {
-    case IMidiMsg::kNoteOff:
+    DispatchToKernel(status, d1, d2, frame);
+    return;
+  }
+  // 連携しているときは、ProcessBlock でタイムライン上の位置を付けて振り分ける
+  c700link::Event e;
+  e.frame = frame < 0 ? 0 : frame;
+  e.status = static_cast<uint8_t>(status);
+  e.d1 = static_cast<uint8_t>(d1);
+  e.d2 = static_cast<uint8_t>(d2);
+  mLinkIn.Push(e);
+}
+
+void C700Plugin::DispatchToKernel(int status, int d1, int d2, int frame)
+{
+  // 旧 VST2 版の processEvents と同じ割り当て
+  const int ch = status & 0x0f;
+  d1 &= 0x7f;
+  d2 &= 0x7f;
+
+  switch (status & 0xf0)
+  {
+    case 0x80:
       mKernel->HandleNoteOff(ch, d1, d1 + ch * 256, frame);
       break;
-    case IMidiMsg::kNoteOn:
+    case 0x90:
       if (d2 == 0)
         mKernel->HandleNoteOff(ch, d1, d1 + ch * 256, frame);
       else
         mKernel->HandleNoteOn(ch, d1, d2, d1 + ch * 256, frame);
       break;
-    case IMidiMsg::kControlChange:
+    case 0xb0:
       switch (d1)
       {
         case 120: mKernel->HandleAllSoundOff(ch, frame); break;
@@ -233,10 +330,10 @@ void C700Plugin::ProcessMidiMsg(const IMidiMsg& msg)
         default:  mKernel->HandleControlChange(ch, d1, d2, frame); break;
       }
       break;
-    case IMidiMsg::kProgramChange:
+    case 0xc0:
       mKernel->HandleProgramChange(ch, d1, frame);
       break;
-    case IMidiMsg::kPitchWheel:
+    case 0xe0:
       mKernel->HandlePitchBend(ch, d1, d2, frame);
       break;
     default:

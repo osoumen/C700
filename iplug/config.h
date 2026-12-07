@@ -20,7 +20,9 @@
 #define BUNDLE_MFR "picopicose"
 #define BUNDLE_DOMAIN "com"
 
-#define PLUG_CHANNEL_IO "0-2"
+// 入力はサイドチェーン専用（複数インスタンスの連携の実験。子の出力を親のサイドチェーンにつなぐと、
+// ホストは子を先に処理する。C700Link.h）。VST3 では入力バスを aux にする（patches/iPlug2-vst3-instrument-sidechain.patch）
+#define PLUG_CHANNEL_IO "2-2"
 #define SHARED_RESOURCES_SUBPATH "C700"
 
 #define PLUG_LATENCY 0

@@ -12,6 +12,7 @@
 #include "ControlInstacnesDefs.h"
 #include "RecordingViewCntls.h"
 #include "C700UI.h"
+#include "C700Link.h"
 
 #if IPLUG_EDITOR
 
@@ -703,6 +704,53 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
                        kNoTag, kRecorderGroup);
     }
     ctx.showRecorder(false);
+  }
+
+  // 複数インスタンスの連携の設定（試作。C700Link.h）。録音設定の画面の左下の「Link...」ボタンから出す
+  {
+    static const char* kLinkGroup = "link";
+    auto showLink = [g](bool show) { g->ForControlInGroup(kLinkGroup, [show](IControl* c) { c->Hide(!show); }); };
+    const IText label = Text(9.f, COLOR_BLACK, kLabelFontID, EAlign::Near);
+    const IText button = Text(9.f, COLOR_BLACK, kLabelFontID, EAlign::Center);
+    const IText value = Text(9.f, kValueTextColor, kLabelFontID, EAlign::Center);
+
+    // 録音設定の画面（(50, 50) に出す）の左下、OK ボタンと同じ行
+    // 録音設定の画面は上で隠し終えているので、このボタンも隠しておく（録音設定の画面を出すと一緒に出る）
+    IControl* linkButton = new C700TextButton(RectXYWH(60.f, 326.f, 48.f, 14.f), "Link...", button, [showLink](IControl*) { showLink(true); });
+    g->AttachControl(linkButton, kNoTag, kRecorderGroup);
+    linkButton->Hide(true);
+
+    const IRECT view(88.f, 110.f, 448.f, 266.f);
+    g->AttachControl(new C700ClickArea(g->GetBounds()), kNoTag, kLinkGroup);
+    g->AttachControl(new IPanelControl(view, IColor(255, 144, 144, 144)), kNoTag, kLinkGroup);
+    g->AttachControl(new ITextControl(RectXYWH(view.L + 10.f, view.T + 8.f, 340.f, 12.f), "Multi-instance link (prototype)", label, COLOR_TRANSPARENT),
+                     kNoTag, kLinkGroup);
+
+    float y = view.T + 28.f;
+    auto addMenu = [&](const char* title, int propId, const char* items, int maxIndex) {
+      g->AttachControl(new ITextControl(RectXYWH(view.L + 10.f, y - 2.f, 80.f, 12.f), title, label, COLOR_TRANSPARENT), kNoTag, kLinkGroup);
+      PropertyAccess access;
+      access.host = host;
+      access.propId = propId;
+      auto* menu = new PropertyBound<C700Menu>(access, RectXYWH(view.L + 96.f, y, 90.f, 12.f), kNoParameter, items, value);
+      menu->SetRange(0, maxIndex);
+      g->AttachControl(menu, kNoTag, kLinkGroup);
+      y += 18.f;
+    };
+    addMenu("Role", c700link::kProp_Mode, "Off;Parent;Child", 2);
+    addMenu("Group", c700link::kProp_Group, "1;2;3;4;5;6;7;8", c700link::kNumGroups - 1);
+    addMenu("Child MIDI Ch", c700link::kProp_Channel, "Thru;1;2;3;4;5;6;7;8;9;10;11;12;13;14;15;16", 16);
+    addMenu("Parent Delay", c700link::kProp_Delay, "0;256;512;1024;2048;4096;8192", c700link::kNumDelayChoices - 1);
+
+    g->AttachControl(new C700StringLabel(RectXYWH(view.L + 10.f, y + 2.f, 340.f, 12.f),
+                                         [host]() { return host->GetPropertyString(c700link::kProp_Status); }, label),
+                     kNoTag, kLinkGroup);
+    g->AttachControl(new C700StringLabel(RectXYWH(view.L + 10.f, y + 16.f, 340.f, 12.f),
+                                         [host]() { return host->GetPropertyString(c700link::kProp_Hint); }, label),
+                     kNoTag, kLinkGroup);
+    g->AttachControl(new C700TextButton(RectXYWH(view.R - 74.f, view.B - 22.f, 64.f, 14.f), "OK", button, [showLink](IControl*) { showLink(false); }),
+                     kNoTag, kLinkGroup);
+    showLink(false);
   }
 
   // ヘルプの画面（旧 GUI の CSplashScreen）。help.png を (10, 10) に出し、どこかをクリックすると閉じる

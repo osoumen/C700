@@ -72,6 +72,7 @@ void C700Plugin::SetNormalizedParamFunc(int paramID, float value, void* userData
 bool C700Plugin::SerializeState(IByteChunk& chunk) const
 {
   ChunkReader* state = mKernel->CreateStateChunk(false, true);
+  PutLinkState(state);   // 複数インスタンスの連携の設定（カーネルは読み飛ばす）
   int magic = kStateMagic;
   int version = kStateVersion;
   int size = state->GetDataUsed();
@@ -96,6 +97,7 @@ int C700Plugin::UnserializeState(const IByteChunk& chunk, int startPos)
       return -1;
     RestoreScope restoring(*this);
     mKernel->RestoreStateChunk(data + 12, size, false, SetRealParamFunc, this);
+    RestoreLinkState(data + 12, size);
     return startPos + 12 + size;
   }
 

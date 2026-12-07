@@ -5,11 +5,15 @@
 #include "IPlug_include_in_plug_hdr.h"
 #include "C700UIHost.h"
 #include "C700Properties.h"
+#include "C700Link.h"
 
+#include <atomic>
 #include <map>
+#include <string>
 
 class C700Kernel;
 class C700FileOps;
+class ChunkReader;
 
 using namespace iplug;
 
@@ -23,6 +27,8 @@ public:
   void ProcessMidiMsg(const IMidiMsg& msg) override;
   void OnReset() override;
   void OnParamChange(int paramIdx) override;
+  void OnIdle() override;
+  void GetBusName(ERoute direction, int busIdx, int nBuses, WDL_String& str) const override;
 
   // 保存と復元。新しい形式と、旧 VST2 版のチャンク形式の両方を読む（C700State.cpp）
   bool SerializeState(IByteChunk& chunk) const override;
@@ -69,6 +75,43 @@ public:
 
 private:
   void UpdateLatency();
+
+  // MIDI イベントの入口。連携していなければカーネルに渡し、していれば mLinkIn に積んで ProcessBlock で振り分ける
+  void HandleMidi(int status, int d1, int d2, int frame);
+  void DispatchToKernel(int status, int d1, int d2, int frame);
+
+  // 複数インスタンスの連携（試作。C700Link.h）
+  void ApplyLinkSettings();               // 設定を変えたあとに呼ぶ（UI スレッドか状態の復元から）
+  void ReleaseLink();
+  int LinkDelaySamples() const;
+  std::string LinkStatus() const;
+  std::string LinkHint() const;
+  bool ProcessLinkChild(int group, int port, int nFrames);   // 親がいれば送って true
+  // 自分（と drainChildren なら子）のイベントを、delay だけ遅れた位置でカーネルに渡す
+  void ProcessLinkDelayed(int group, int nFrames, int64_t delay, bool drainChildren);
+  int LinkLatencySamples() const;
+  void PutLinkState(ChunkReader* chunk) const;
+  void RestoreLinkState(const uint8_t* data, int size);
+
+  const int mInstanceId = c700link::NewInstanceId();
+  int mLinkMode = c700link::kModeOff;     // 設定（UI スレッド）
+  int mLinkGroup = 0;
+  int mLinkChannel = 0;
+  int mLinkDelayIndex = c700link::kDefaultDelayIndex;
+  bool mLinkClaimFailed = false;          // 親になろうとしたが、そのグループには既に親がいた
+  int mLinkPort = -1;                     // 子のとき、使っているキュー
+  // オーディオスレッドが読む設定: 役割 | グループ << 4 | キュー << 8 | チャンネル << 16。0 なら連携しない
+  std::atomic<int> mLinkActive{0};
+  std::atomic<int> mLinkDelay{0};
+
+  // オーディオスレッドだけが使う
+  c700link::EventQueue mLinkIn;           // このインスタンスが受けた MIDI イベント
+  static constexpr int kMaxPending = 4096;
+  c700link::Event mPending[kMaxPending];  // 親で、まだ鳴らす位置に来ていないイベント（位置の順）
+  int mNumPending = 0;
+  int64_t mLinkExpectedPos = 0;           // 親で、次のブロックの先頭のはずの位置（ジャンプの検出用）
+  bool mLinkWasRunning = false;
+  bool mLinkWasParent = false;
   static void PropertyNotifyFunc(int propID, void* userData);
   static void ParameterSetFunc(int paramID, float value, void* userData);
   static void SetRealParamFunc(int paramID, float value, void* userData);

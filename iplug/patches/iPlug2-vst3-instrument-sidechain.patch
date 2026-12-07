@@ -1,0 +1,21 @@
+diff --git a/IPlug/VST3/IPlugVST3_ProcessorBase.h b/IPlug/VST3/IPlugVST3_ProcessorBase.h
+index 29897cfcb..7d8eee520 100644
+--- a/IPlug/VST3/IPlugVST3_ProcessorBase.h
++++ b/IPlug/VST3/IPlugVST3_ProcessorBase.h
+@@ -59,11 +59,14 @@ public:
+       {
+         uint64_t busType = GetAPIBusTypeForChannelIOConfig(configWithMostInputBuses, ERoute::kInput, busIdx, pConfig);
+ 
+-        int flags = busIdx == 0 ? flags = BusInfo::BusFlags::kDefaultActive : flags = 0;
++        // C700: instruments have no main audio input, so their input buses are side-chain (aux) buses
++        // that the host activates when a side-chain source is chosen
++        const bool isAux = busIdx > 0 || IsInstrument();
++        int flags = (busIdx == 0 && !isAux) ? BusInfo::BusFlags::kDefaultActive : 0;
+         WDL_String busName;
+         GetBusName(ERoute::kInput, busIdx, nIn, busName);
+         Steinberg::UString(tmpStringBuf, 128).fromAscii(busName.Get(), 128);
+-        pPlug->addAudioInput(tmpStringBuf, busType, busIdx > 0 ? kAux : kMain, flags);
++        pPlug->addAudioInput(tmpStringBuf, busType, isAux ? kAux : kMain, flags);
+       }
+     }
+     
