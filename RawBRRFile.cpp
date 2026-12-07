@@ -139,6 +139,10 @@ bool RawBRRFile::tryLoad(bool noLoopPoint)
 	//エンドフラグの位置がループポイントより前だとエラー
 	if ( endflag_pos < mInst.lp ) {
 		mInst.lp = endflag_pos + 9;
+		// The loop point is past the start of the END block, so there is nothing
+		// to loop to: decoding through it overruns the buffer. Load as one-shot.
+		mInst.loop = false;
+		mInst.unsetLoop();
 	}
 	
 	//instデータの初期化
