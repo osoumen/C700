@@ -230,7 +230,7 @@ void DynamicVoiceAllocator::Initialize(int voiceLimit)
 {
 	mVoiceLimit = voiceLimit;
 	mVoiceList.changeVoiceLimit(voiceLimit);
-	for (int i=0; i<16; i++) {
+	for (int i=0; i<MAX_CHANNELS; i++) {
 		mChNoteOns[i] = 0;
 		mChLimit[i] = 127;
 	}
@@ -239,7 +239,7 @@ void DynamicVoiceAllocator::Initialize(int voiceLimit)
 //-----------------------------------------------------------------------------
 void DynamicVoiceAllocator::Reset()
 {
-	for (int i=0; i<16; i++) {
+	for (int i=0; i<MAX_CHANNELS; i++) {
 		mChNoteOns[i] = 0;
 	}
 	mVoiceList.reset();
@@ -390,19 +390,19 @@ bool DynamicVoiceAllocator::ReleaseAllVoices(int ch)
 //-----------------------------------------------------------------------------
 void DynamicVoiceAllocator::SetChLimit(int ch, int value)
 {
-	mChLimit[ch & 0xf] = value;
+	mChLimit[ch & (MAX_CHANNELS - 1)] = value;
 }
 
 //-----------------------------------------------------------------------------
 int DynamicVoiceAllocator::GetChLimit(int ch)
 {
-	return mChLimit[ch & 0xf];
+	return mChLimit[ch & (MAX_CHANNELS - 1)];
 }
 
 //-----------------------------------------------------------------------------
 int DynamicVoiceAllocator::GetNoteOns(int ch)
 {
-	return mChNoteOns[ch & 0xf];
+	return mChNoteOns[ch & (MAX_CHANNELS - 1)];
 }
 
 //-----------------------------------------------------------------------------

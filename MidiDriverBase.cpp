@@ -125,7 +125,7 @@ MidiDriverBase::MidiDriverBase(int maxVoices)
 {
     MutexInit(mMIDIEvtMtx);
     
-    for (int i=0; i<16; i++) {
+    for (int i=0; i<kNumDriverChannels; i++) {
         mChStat[i].prog = 0;
         mChStat[i].pitchBend = 0;
         mChStat[i].vibDepth = 0;
@@ -271,6 +271,7 @@ bool MidiDriverBase::doImmediateEvents( const MIDIEvt *evt )
         // ノートオフとレジスタログ以外のイベントは全て遅延実行する
         MIDIEvt dEvt = *evt;
         dEvt.toWaitCycles = GetNoteOffIntervalCycles();
+        dEvt.vo = 0;   // ボイスを確保できなかったときは 0（以前と同じ。doDelayedEvents で uniqueID が合わずに捨てられる）
         
         if (dEvt.type == NOTE_ON) {
 			//波形データが存在しない場合は、ここでキャンセル
@@ -314,11 +315,11 @@ bool MidiDriverBase::doDelayedEvents( const MIDIEvt *evt )
             
         case NOTE_ON:
         {
-            int     midiCh = evt->ch & 0x0f;
+            int     midiCh = evt->ch;
             int     note = evt->data1 & 0x7f;
             
             //ボイスを取得
-            int v = (evt->ch >> 4) & 0x0f;
+            int v = evt->getAllocedVo();
             
             //mPlayVo に v が含まれていなかったら鳴らさない
             if (

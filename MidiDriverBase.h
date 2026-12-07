@@ -22,6 +22,14 @@ typedef unsigned int uint32_t;
 #define    EXPRESSION_DEFAULT 127
 #define    DEFAULT_PBRANGE 2
 
+// チャンネルの数。複数インスタンスの連携では「インスタンスの枠 × 16 + MIDI ch」をチャンネルとして扱う。
+// 連携していなければ 0〜15 だけを使う
+static const int kChannelsPerSlot = 16;
+static const int kNumLinkSlots = 16;
+static const int kNumDriverChannels = DynamicVoiceAllocator::MAX_CHANNELS;
+static_assert(kNumDriverChannels == kNumLinkSlots * kChannelsPerSlot, "channel count");
+inline int LinkSlotOfChannel(int ch) { return (ch >> 4) & (kNumLinkSlots - 1); }
+
 
 //-----------------------------------------------------------------------------
 class Lfo_Linear {
@@ -93,15 +101,16 @@ public:
     
     typedef struct MIDIEvt {
         EvtType     type;
-        uint8_t     ch;
+        uint8_t     ch;         // 0〜kNumDriverChannels-1
         uint8_t     data1;
         uint8_t     data2;
+        uint8_t     vo;         // ノートオンで確保したボイス（以前は ch の上位 4 ビットに入れていた）
         uint32_t	uniqueID;
         int			toWaitCycles;
         void setLegato() { data1 |= 0x80; }
         bool isLegato() const { return (data1&0x80)!=0 ? true:false; }
-        void setAllocedVo(int vo) { ch = (ch & 0x0f) | ((vo & 0x0f) << 4); }
-        int getAllocedVo() const { return (ch & 0xf0) >> 4; }
+        void setAllocedVo(int v) { vo = v & 0x0f; }
+        int getAllocedVo() const { return vo; }
     };
     
     struct ChannelStatus {
@@ -189,7 +198,7 @@ protected:
     float               calcGM2PortamentCurve(int value);
     
     // おそらく使用頻度が高いのでサブクラスにも開放する
-    ChannelStatus       mChStat[16];
+    ChannelStatus       mChStat[kNumDriverChannels];
     DynamicVoiceAllocator mVoiceManager;
 
 private:

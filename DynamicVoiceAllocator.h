@@ -11,6 +11,9 @@
 class DynamicVoiceAllocator
 {
 public:
+	// チャンネルの数。複数インスタンスの連携では「インスタンスの枠 × 16 + MIDI ch」をチャンネルとして扱う
+	static const int MAX_CHANNELS = 256;
+
 	enum VoiceAllocMode {
 		ALLOC_MODE_OLDEST = 0,
 		ALLOC_MODE_SAMECH
@@ -81,8 +84,8 @@ private:
 	
 	VoiceStatusList	mVoiceList;
 	int mVoiceLimit;
-	int mChNoteOns[16];
-	int mChLimit[16];
+	int mChNoteOns[MAX_CHANNELS];
+	int mChLimit[MAX_CHANNELS];
 	VoiceAllocMode mAllocMode;
 };
 

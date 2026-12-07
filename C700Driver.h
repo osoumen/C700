@@ -83,13 +83,13 @@ public:
     
     // global params
 	void		SetVoiceLimit( int value );
-	void		SetPBRange( float value );
+	void		SetPBRange( float value, int slot = 0 );
 	void		SetEngineType( engine_type type );
     void        SetVoiceAllocMode( voicealloc_mode mode );
     void        SetFastReleaseAsKeyOff( bool value );
-	void		SetMultiMode( int bank, bool value );
-	bool		GetMultiMode( int bank ) const;
-	void		SetVelocityMode( velocity_mode value );
+	void		SetMultiMode( int bank, bool value, int slot = 0 );
+	bool		GetMultiMode( int bank, int slot = 0 ) const;
+	void		SetVelocityMode( velocity_mode value, int slot = 0 );
 	void		SetVibFreq( int ch, float value );
 	void		SetVibDepth( int ch, float value );
 	void		SetMainVol_L( int value );
@@ -110,14 +110,17 @@ public:
 	void		SetSampleRate( double samplerate );
 	    
 	void		Process( unsigned int frames, float *output[2] );
-	int			GetKeyMap( int bank, int key ) const { return mKeyMap[bank][key]; }
-	const InstParams	*getVP(int pg) const { return &mVPset[pg]; }
-	void		SetVPSet( InstParams *vp );
+	int			GetKeyMap( int bank, int key, int slot = 0 ) const { return mKeyMap[slot][bank][key]; }
+	const InstParams	*getVP(int pg, int slot = 0) const { return &mVPset[slot][pg]; }
+	void		SetVPSet( InstParams *vp, int slot = 0 );
+    // 枠 slot のプログラム prog の波形を置く DIR の番号。連携していなければプログラム番号と同じ
+    void        SetSrcn( int slot, int prog, int srcn ) { mSrcnMap[slot][prog] = srcn; }
+    int         GetSrcn( int slot, int prog ) const { return mSrcnMap[slot][prog]; }
     
     void        SetEventDelayClocks(int clocks);
     double      GetProcessDelayTime();
 
-	void		RefreshKeyMap(void);
+	void		RefreshKeyMap(int slot = 0);
     
     C700DSP*    GetDsp() { return &mDSP; }
     
@@ -163,20 +166,27 @@ private:
     int                 mPMOnFlag; // 次のProcessでPMOnする
     int                 mNoiseOnFlag; // 次のProcessでNoiseOnする
 	
-	bool                mDrumMode[NUM_BANKS];
-	velocity_mode       mVelocityMode;
-    uint32_t            mCCChangeFlg[16];
-    InstParams          mChannnelInst[16];
-    float               mPortaStartPitch[16];
-    float               mChPortaTc[16];
+    // 以下の [kNumLinkSlots] は複数インスタンスの連携の枠ごと（連携していなければ枠 0 だけを使う）。
+    // [kNumDriverChannels] はチャンネルごと（枠 × 16 + MIDI ch）
+	bool                mDrumMode[kNumLinkSlots][NUM_BANKS];
+	velocity_mode       mVelocityMode[kNumLinkSlots];
+    float               mVibFreq[kNumLinkSlots];    // Vib.Rate（ノートオンでボイスに設定する）
+    float               mVibDepth[kNumLinkSlots];
+    bool                mVibFreqSet[kNumLinkSlots];
+    bool                mVibDepthSet[kNumLinkSlots];
+    uint32_t            mCCChangeFlg[kNumDriverChannels];
+    InstParams          mChannnelInst[kNumDriverChannels];
+    float               mPortaStartPitch[kNumDriverChannels];
+    float               mChPortaTc[kNumDriverChannels];
     
     int                 mPortamentCount;        // DSP処理が1サンプル出力される毎にカウントされ、ポルタメント処理されるとPORTAMENT_CYCLE_SAMPLES 減らす
     int                 mPitchCount[kMaximumVoices];// DSP処理が1サンプル出力される毎にカウントされ、ピッチ変更されるとPITCH_CYCLE_SAMPLES 減らす、ノートオン時にも0にする
 
     int                 mEventDelayClocks;      // 動作遅延クロック
 	
-	int                 mKeyMap[NUM_BANKS][128];	//各キーに対応するプログラムNo.
-	const InstParams    *mVPset;
+	int                 mKeyMap[kNumLinkSlots][NUM_BANKS][128];	//各キーに対応するプログラムNo.
+	const InstParams    *mVPset[kNumLinkSlots];
+    int                 mSrcnMap[kNumLinkSlots][128];
     
     MemManager          mMemManager;
     C700DSP             mDSP;
@@ -187,7 +197,9 @@ private:
     bool                mFastReleaseAsKeyOff;   // sustainmodeでsr=31の場合キーオフで処理する
     
     
-    const InstParams	*getMappedVP(int bank, int key) const { return &mVPset[mKeyMap[bank][key]]; }
+    // チャンネルの枠の音色の表。まだ無ければ枠 0 のもの
+    const InstParams    *slotVPset(int ch) const { const InstParams *vp = mVPset[LinkSlotOfChannel(ch)]; return vp ? vp : mVPset[0]; }
+    const InstParams	*getMappedVP(int slot, int bank, int key) const { return &mVPset[slot][mKeyMap[slot][bank][key]]; }
     InstParams          getChannelVP(int ch, int note);
     
     bool                doRegLogEvents( const RegLogEvt *evt );
