@@ -29,8 +29,31 @@ jobs:
         run: build/test_brr_memory
 
   spc-import:
-    # Issue #28: load the SPC set from the report through the same code the
-    # Windows VST uses. The SPC files are downloaded at run time, never committed.
+    # Issue #28: import an .spc whose DIR loop address points past the sample's
+    # END block, through the same code the Windows VST uses, with ASan.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Build
+        shell: cmd
+        run: >
+          cl /nologo /EHsc /Zi /W1 /fsanitize=address /DWIN32 /DPATH_LEN_MAX=1024 /D_CRT_SECURE_NO_DEPRECATE=1
+          /I. /Isnes_spc /Inoveclib
+          tests	est_spc_import.cpp SPCFile.cpp DataBuffer.cpp FileAccess.cpp brrcodec.cpp
+          noveclib\czt.cpp noveclibft.cpp
+          snes_spc\SNES_SPC.cpp snes_spc\SNES_SPC_misc.cpp snes_spc\SNES_SPC_state.cpp snes_spc\SPC_DSP.cpp
+          /Fe:test_spc_import.exe
+      - name: "#28 SPC with a loop address past the END block imports without crashing"
+        timeout-minutes: 5
+        shell: bash
+        run: ./test_spc_import.exe
+
+  spc-import-real-set:
+    # Manual check against the SPC set named in issue #28. The archive is
+    # fetched over HTTPS, verified against a pinned SHA-256 before extraction,
+    # extracted into its own directory, and never committed.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,16 +64,18 @@ jobs:
           cl /nologo /EHsc /O2 /W1 /DWIN32 /DPATH_LEN_MAX=1024 /D_CRT_SECURE_NO_DEPRECATE=1
           /I. /Isnes_spc /Inoveclib
           tests\spc_import_probe.cpp SPCFile.cpp DataBuffer.cpp FileAccess.cpp brrcodec.cpp
-          noveclib\czt.cpp noveclib\fft.cpp
+          noveclib\czt.cpp noveclibft.cpp
           snes_spc\SNES_SPC.cpp snes_spc\SNES_SPC_misc.cpp snes_spc\SNES_SPC_state.cpp snes_spc\SPC_DSP.cpp
           /Fe:spc_import_probe.exe
-      - name: Fetch the SPC set from issue #28
+      - name: Fetch and verify the SPC set
         shell: bash
         run: |
-          curl -sSL -A "claude-code-client/1.0" "http://snesmusic.org/v2/download.php?spcNow=bsd" -o bsd.rsn
-          7z x -obsd bsd.rsn > /dev/null
-          ls bsd
+          mkdir -p "$RUNNER_TEMP/bsd"
+          curl -sSfL --proto '=https' -A "ci-client/1.0" "https://snesmusic.org/v2/download.php?spcNow=bsd" -o "$RUNNER_TEMP/bsd.rsn"
+          echo "4f85219d07c8af6369bdc80bf4d3f4a28dc01df27c284fab02edc50c0f6b6081  $RUNNER_TEMP/bsd.rsn" | sha256sum -c -
+          7z x -y -o"$RUNNER_TEMP/bsd" "$RUNNER_TEMP/bsd.rsn" '*.spc' > /dev/null
+          ls "$RUNNER_TEMP/bsd"
       - name: "#28 import every SPC of the set"
         timeout-minutes: 5
         shell: bash
-        run: ./spc_import_probe.exe bsd/*.spc
+        run: ./spc_import_probe.exe "$RUNNER_TEMP"/bsd/*.spc
