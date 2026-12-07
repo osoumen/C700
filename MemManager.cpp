@@ -105,6 +105,13 @@ bool MemManager::WriteData(int srcn, const unsigned char *data, int size, int lo
         return false;
     }
     MutexLock(mMapMtx);
+    // Replacing a program's sample: release the old one first, otherwise its
+    // size stays counted in mTotalSize and later samples get truncated (#14)
+    auto old = mRegions.find(srcn & 0xff);
+    if (old != mRegions.end()) {
+        mTotalSize -= old->second.GetSize();
+        mRegions.erase(old);
+    }
     // 容量不足で全く読み込めない場合はfalseを返す
     int writeSize = CalcBrrSize() - mTotalSize;
     if (writeSize > size) {
