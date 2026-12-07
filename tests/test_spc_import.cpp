@@ -8,6 +8,7 @@
 // through the loop, base-frequency estimation).
 
 #include "SPCFile.h"
+#include "RawBRRFile.h"
 #include "brrcodec.h"
 #include <cstdio>
 #include <cstring>
@@ -15,11 +16,44 @@
 
 int estimatebasefreq(short *src, int length);
 
-// Defined in GUIUtils.cpp (VSTGUI); only used by DataBuffer's write path.
+// Defined in GUIUtils.cpp (VSTGUI); not relevant to what is tested here.
 void getFileNameParentPath(const char *path, char *out, int maxLen)
 {
     strncpy(out, path, maxLen - 1);
     out[maxLen - 1] = 0;
+}
+void getFileNameDeletingPathExt(const char *path, char *out, int maxLen)
+{
+    strncpy(out, path, maxLen - 1);
+    out[maxLen - 1] = 0;
+}
+
+// Same steps as C700GUI's BRR file import (loadProgramFromInst, no rate stored)
+static int importRawBrr(const char *path)
+{
+    // header: loop point 18 = past the start of the last block; 2 blocks, END+LOOP on the last
+    unsigned char raw[20] = { 18, 0, 0xB0, 0,0,0,0,0,0,0,0, 0xB3, 0,0,0,0,0,0,0,0 };
+    FILE *fp = fopen(path, "wb");
+    if (!fp) return 1;
+    fwrite(raw, 1, sizeof(raw), fp);
+    fclose(fp);
+
+    RawBRRFile *file = new RawBRRFile(path, false);
+    if (!file->Load()) { printf("[FAIL] RawBRRFile::Load() failed\n"); delete file; return 1; }
+    InstParams inst = *file->GetLoadedInst();
+    bool valid = !inst.isLoop() || inst.lp < inst.brrSize();
+    printf("[%s] raw .brr: %d bytes, loop flag %d, loop point %d\n",
+           valid ? "PASS" : "FAIL", inst.brrSize(), inst.isLoop(), inst.lp);
+    fflush(stdout);
+    if (inst.isLoop()) {
+        short *buffer = new short[inst.brrSamples() * 2];
+        brrdecode(inst.brrData(), buffer, inst.lp, 2);
+        int length = (inst.brrSamples() - inst.brrLpSamples()) * 2;
+        estimatebasefreq(buffer + inst.brrLpSamples(), length);
+        delete[] buffer;
+    }
+    delete file;
+    return valid ? 0 : 1;
 }
 
 static bool writeFixture(const char *path)
@@ -84,6 +118,8 @@ int main()
     printf("[%s] imported %d samples (want 2), sample 1 loop offset %d (want 9)\n",
            ok ? "PASS" : "FAIL", imported, file.GetLoopSizeIndex(1));
     if (!ok) failures++;
+
+    failures += importRawBrr("loop_past_end.brr");
 
     printf(failures ? "FAILED: %d\n" : "all passed\n", failures);
     return failures ? 1 : 0;
