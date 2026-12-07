@@ -40,9 +40,9 @@ jobs:
         run: >
           cl /nologo /EHsc /Zi /W1 /fsanitize=address /DWIN32 /DPATH_LEN_MAX=1024 /D_CRT_SECURE_NO_DEPRECATE=1
           /I. /Isnes_spc /Inoveclib
-          tests	est_spc_import.cpp SPCFile.cpp DataBuffer.cpp FileAccess.cpp brrcodec.cpp
-          noveclib\czt.cpp noveclibft.cpp
-          snes_spc\SNES_SPC.cpp snes_spc\SNES_SPC_misc.cpp snes_spc\SNES_SPC_state.cpp snes_spc\SPC_DSP.cpp
+          tests/test_spc_import.cpp SPCFile.cpp DataBuffer.cpp FileAccess.cpp brrcodec.cpp
+          noveclib/czt.cpp noveclib/fft.cpp
+          snes_spc/SNES_SPC.cpp snes_spc/SNES_SPC_misc.cpp snes_spc/SNES_SPC_state.cpp snes_spc/SPC_DSP.cpp
           /Fe:test_spc_import.exe
       - name: "#28 SPC with a loop address past the END block imports without crashing"
         timeout-minutes: 5
@@ -63,9 +63,9 @@ jobs:
         run: >
           cl /nologo /EHsc /O2 /W1 /DWIN32 /DPATH_LEN_MAX=1024 /D_CRT_SECURE_NO_DEPRECATE=1
           /I. /Isnes_spc /Inoveclib
-          tests\spc_import_probe.cpp SPCFile.cpp DataBuffer.cpp FileAccess.cpp brrcodec.cpp
-          noveclib\czt.cpp noveclibft.cpp
-          snes_spc\SNES_SPC.cpp snes_spc\SNES_SPC_misc.cpp snes_spc\SNES_SPC_state.cpp snes_spc\SPC_DSP.cpp
+          tests/spc_import_probe.cpp SPCFile.cpp DataBuffer.cpp FileAccess.cpp brrcodec.cpp
+          noveclib/czt.cpp noveclib/fft.cpp
+          snes_spc/SNES_SPC.cpp snes_spc/SNES_SPC_misc.cpp snes_spc/SNES_SPC_state.cpp snes_spc/SPC_DSP.cpp
           /Fe:spc_import_probe.exe
       - name: Fetch and verify the SPC set
         shell: bash
