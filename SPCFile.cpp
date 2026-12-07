@@ -56,6 +56,11 @@ bool SPCFile::Load()
 			mLoopSize[i] < 0 || mSampleBytes[i] < mLoopSize[i] || (mLoopSize[i]%9) != 0 ) {
 			mSampleBytes[i] = 0;
 		}
+		// A loop address at or past the END block points outside the sample;
+		// decoding through it overruns the buffer (#28). Import it as one-shot.
+		if ( mIsLoop[i] && mLoopSize[i] >= mSampleBytes[i] ) {
+			mIsLoop[i] = false;
+		}
 	}
 	
 	mIsLoaded = true;
