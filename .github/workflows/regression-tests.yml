@@ -18,7 +18,7 @@ jobs:
           mkdir -p build/mem
           # MemManager is tested against a stub APU RAM instead of the full DSP.
           cp MemManager.cpp MemManager.h tests/stubs/C700DSP.h build/mem/
-          FLAGS="-std=c++11 -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer"
+          FLAGS="-std=c++11 -include cmath -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer"
           g++ $FLAGS -I. -o build/test_note_off tests/test_note_off.cpp MidiDriverBase.cpp DynamicVoiceAllocator.cpp -lpthread
           g++ $FLAGS -Ibuild/mem -I. -o build/test_brr_memory tests/test_brr_memory.cpp build/mem/MemManager.cpp -lpthread
       - name: "#21 note-off reaches the sounding voice"
