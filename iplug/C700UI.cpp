@@ -589,6 +589,16 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
         *ctx.preemphasisRef = c;
         attach(c);
       }
+      else if (d.id == kControlButtonChangeRootKeyOctave && ctx.rocker.IsValid())
+      {
+        // 実音を 1 オクターブ上下させる。Root Key は鳴らすキーに対する基準なので、上げるときは 12 下げる。
+        // 0〜127 を外れるなら何もしない
+        attach(new C700Rocker(r, ctx.rocker, [host](int step) {
+          const double key = host->GetPropertyValue(kAudioUnitCustomProperty_BaseKey) - step * 12;
+          if (key >= 0 && key <= 127)
+            host->SetPropertyValue(kAudioUnitCustomProperty_BaseKey, key);
+        }));
+      }
       else if (d.id == kControlButtonChangeLoopPoint && ctx.rocker.IsValid())
       {
         // ループポイントを 1 ブロック（BRR で 9 バイト、16 サンプル）上下させる
@@ -665,13 +675,14 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
         {
           const float size = d.fontsize > 0 ? (float)d.fontsize : 10.f;
           IText text = Text(size, kValueTextColor, UseFont(g, ctx.fonts, d.fontname[0] ? d.fontname : "Monaco"), ToAlign(d.fontalign));
-          const bool dragEdit = b.isProperty && (b.access.propId == kAudioUnitCustomProperty_BaseKey ||
-                                                 b.access.propId == kAudioUnitCustomProperty_LowKey ||
-                                                 b.access.propId == kAudioUnitCustomProperty_HighKey ||
-                                                 b.access.propId == kAudioUnitCustomProperty_LoopPoint);
+          const bool dragEdit = b.isProperty ? (b.access.propId == kAudioUnitCustomProperty_BaseKey ||
+                                                b.access.propId == kAudioUnitCustomProperty_LowKey ||
+                                                b.access.propId == kAudioUnitCustomProperty_HighKey ||
+                                                b.access.propId == kAudioUnitCustomProperty_LoopPoint)
+                                             : (b.paramIdx >= kParam_fir0 && b.paramIdx <= kParam_fir7);
           if (dragEdit)
           {
-            // キーの範囲・基準キー・ループポイントは、ほかの数値の表示と同じく、ドラッグで変え、ダブルクリックで入力する
+            // キーの範囲・基準キー・ループポイント・FIR の係数は、ほかの数値の表示と同じく、ドラッグで変え、ダブルクリックで入力する
             C700ParamDisplay* disp = Create<C700ParamDisplay>(b, r.GetVShifted(-2.f), text, 1.f, "");
             if (b.access.propId == kAudioUnitCustomProperty_LoopPoint)
               disp->SetDragStep(16., 1.f);   // 1 ブロック（16 サンプル）ずつ。サンプル数が多いので 1 ピクセルごとに動かす

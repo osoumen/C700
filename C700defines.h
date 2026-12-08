@@ -135,7 +135,8 @@ enum
     kControlButtonLinkSettings,     // 連携の役割の表示。押すと連携の設定を出す
 
     kControlOmniMultiSample,        // Omniモードの Multi Sample（Multi Bank A のパラメータ）
-    kControlOmniIncludeInMulti      // Omniモードで、編集中の音色を Multi Sample に含めるか（バンクが A か）
+    kControlOmniIncludeInMulti,     // Omniモードで、編集中の音色を Multi Sample に含めるか（バンクが A か）
+    kControlButtonChangeRootKeyOctave // Root Key を 12 ずつ上下させる（実音を 1 オクターブ変える）
 };
 
 enum InstChangeFlag {

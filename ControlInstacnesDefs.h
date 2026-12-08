@@ -1,4 +1,4 @@
-/*
+﻿/*
  *  ControlInstacnesDefs.h
  *  C700
  *
@@ -1912,7 +1912,7 @@ ControlInstances	sCntl[] = {
 		0,	//sig
 		70012,	//id
 		'dkey',	//command
-		81, 153, 29, 14,	//x,y,w,h
+		83, 153, 29, 14,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -2014,7 +2014,7 @@ ControlInstances	sCntl[] = {
 		'user',	//sig
 		64005,	//id
 		0,	//command
-		45, 114, 32, 14,	//x,y,w,h
+		45, 114, 24, 14,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kRightText,	//fontalign
@@ -2031,7 +2031,7 @@ ControlInstances	sCntl[] = {
 		'user',	//sig
 		64004,	//id
 		0,	//command
-		45, 134, 32, 14,	//x,y,w,h
+		45, 134, 24, 14,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kRightText,	//fontalign
@@ -2116,10 +2116,27 @@ ControlInstances	sCntl[] = {
 		'user',	//sig
 		64003,	//id
 		0,	//command
-		45, 154, 32, 14,	//x,y,w,h
+		45, 154, 24, 14,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kRightText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+	{
+		'appl',	//sig
+		'larr',	//kind
+		"",	//title
+		0,	//Value
+		0,	//Minimum
+		0,	//Maximum
+		'user',	//sig
+		kControlButtonChangeRootKeyOctave,	//id
+		0,	//command
+		70, 150, 13, 19,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kCenterText,	//fontalign
 		0,	//style
 		0	//future use
 	},
