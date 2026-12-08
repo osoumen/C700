@@ -105,6 +105,7 @@ private:
   // 子: 親につながっていれば、グループの mutex を持ったまま親のカーネルを返す。いなければ nullptr
   C700Kernel* LockLinkParent(std::unique_lock<std::mutex>& lock);
   int mLinkMaxNote[16] = {};   // 子: 自分のチャンネルの発音数の最大（表示用）
+  int mLinkMaxTotal = 0;       // 子: 自分の 16 チャンネルの合計の発音数の最大（Total の表示用）
 
   // 子: 音色が変わったことを親に知らせる（グループの世代を進める）
   void MarkLinkDirty();

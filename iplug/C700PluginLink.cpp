@@ -762,6 +762,18 @@ bool C700Plugin::LinkGetPropertyValue(int propId, double& value)
     value = mLinkMaxNote[propId - kAudioUnitCustomProperty_MaxNoteTrack_1];
     return true;
   }
+  // Total: 親のドライバでの、自分の枠の 16 チャンネルの合計の発音数の最大（単独のときと同じく、このインスタンスの分だけ）。
+  // チャンネルごとの表示とは別に数える（Omni モードではチャンネルごとの表示が隠れていて読まれない）
+  if (propId == kAudioUnitCustomProperty_MaxNoteOnTotal)
+  {
+    int total = 0;
+    for (int ch = 0; ch < 16; ch++)
+      total += parent->GetDriver()->GetNoteOnNotes(slot * 16 + ch);
+    if (total > mLinkMaxTotal)
+      mLinkMaxTotal = total;
+    value = mLinkMaxTotal;
+    return true;
+  }
   return false;
 }
 
@@ -788,6 +800,11 @@ bool C700Plugin::LinkBlocksPropertySet(int propId)
   if (propId >= kAudioUnitCustomProperty_MaxNoteTrack_1 && propId <= kAudioUnitCustomProperty_MaxNoteTrack_16)
   {
     mLinkMaxNote[propId - kAudioUnitCustomProperty_MaxNoteTrack_1] = 0;
+    return true;
+  }
+  if (propId == kAudioUnitCustomProperty_MaxNoteOnTotal)
+  {
+    mLinkMaxTotal = 0;
     return true;
   }
   return IsSharedProperty(propId);

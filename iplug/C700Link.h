@@ -181,7 +181,6 @@ namespace c700link
       case kAudioUnitCustomProperty_FadeMsTimeForSpc:
       case kAudioUnitCustomProperty_SongPlayerCode:
       case kAudioUnitCustomProperty_SongPlayerCodeVer:
-      case kAudioUnitCustomProperty_MaxNoteOnTotal:
         return true;
       default:
         return false;
