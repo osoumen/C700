@@ -245,12 +245,17 @@ public:
   // ドラッグで動かす量。step ずつ、pixelsPerStep ピクセルごとに変える（ループポイントは 16 サンプル単位）
   void SetDragStep(double step, float pixelsPerStep) { mDragStep = step; mPixelsPerStep = pixelsPerStep; }
 
+  // 小数の桁数（倍率が 1 以上のとき）。0 なら整数で表示し、入力も整数にする（Gain は 1 桁で 0.1dB 単位）
+  void SetDecimals(int decimals) { mDecimals = decimals; }
+
   void Draw(IGraphics& g) override
   {
     char str[64];
     const double v = ToReal(GetValue());
     if (mMultiplier < 1)
       snprintf(str, sizeof(str), "%.1f%s", v * mMultiplier, mUnit.c_str());
+    else if (mDecimals > 0)
+      snprintf(str, sizeof(str), "%.*f%s", mDecimals, v * mMultiplier, mUnit.c_str());
     else
       snprintf(str, sizeof(str), "%d%s", (int)std::lround(v * mMultiplier), mUnit.c_str());
     IText text = mText;
@@ -269,7 +274,11 @@ public:
 
   void OnMouseDrag(float x, float y, float dX, float dY, const IMouseMod& mod) override
   {
-    const double real = (double)(int)(mStartValue / mDragStep - (y - mStartY) / mPixelsPerStep) * mDragStep;
+    double real;
+    if (mDecimals > 0)   // 小数の刻み（Gain）。開始値は浮動小数の誤差で刻みからずれないように四捨五入する
+      real = (std::round(mStartValue / mDragStep) - (double)(int)((y - mStartY) / mPixelsPerStep)) * mDragStep;
+    else
+      real = (double)(int)(mStartValue / mDragStep - (y - mStartY) / mPixelsPerStep) * mDragStep;
     SetValue(ToNorm(real));
     SetDirty(true);
   }
@@ -283,6 +292,8 @@ public:
     const double v = ToReal(GetValue()) * mMultiplier;
     if (mMultiplier < 1)
       snprintf(str, sizeof(str), "%.1f", v);
+    else if (mDecimals > 0)
+      snprintf(str, sizeof(str), "%.*f", mDecimals, v);
     else
       snprintf(str, sizeof(str), "%d", (int)std::lround(v));
     // valIdx に kNoValIdx を渡す。値の番号を渡すと、パラメータにつながっている部品では iPlug2 が入力された文字列を
@@ -296,7 +307,8 @@ public:
     float input;
     if (!mEditable || !str || sscanf(str, "%f", &input) != 1)
       return;
-    double real = std::round(input / mMultiplier);
+    const double quantum = std::pow(10.0, -mDecimals);
+    double real = std::round(input / mMultiplier / quantum) * quantum;
     real = real < RangeMin() ? RangeMin() : (real > RangeMax() ? RangeMax() : real);
     if (GetParamIdx() > kNoParameter)
     {
@@ -314,6 +326,7 @@ private:
   std::string mUnit;
   std::function<IColor(double)> mColorFunc;
   bool mEditable = true;
+  int mDecimals = 0;
   double mDragStep = 1.;
   float mPixelsPerStep = 3.f;
   float mStartY = 0;

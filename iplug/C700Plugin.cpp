@@ -20,8 +20,9 @@ C700Plugin::C700Plugin(const InstanceInfo& info)
                             C700Kernel::GetParameterDefault(i),
                             C700Kernel::GetParameterMin(i),
                             C700Kernel::GetParameterMax(i),
-                            0.000001,
-                            i == kParam_gain ? "dB" : "");
+                            i == kParam_gain ? 0.1 : 0.000001,
+                            i == kParam_gain ? "dB" : "",
+                            i == kParam_gain ? IParam::kFlagStepped : 0);   // Gain は 0.1dB 刻み（ノブもこの刻みで動く）
   }
 
 #if IPLUG_EDITOR

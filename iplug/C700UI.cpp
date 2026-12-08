@@ -657,6 +657,12 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
           // CParamDisplay の既定の中央揃えになる（使用 RAM は表では右揃えだが、実際は中央）
           IText text = Text(fontSize, color, UseFont(g, ctx.fonts, fontName), EAlign::Center);
           C700ParamDisplay* disp = Create<C700ParamDisplay>(b, r, text, mul, unit);
+          // Gain は 0.1dB 単位で表示・入力し、数値のドラッグも 0.1dB ずつ動かす
+          if (b.paramIdx == kParam_gain)
+          {
+            disp->SetDecimals(1);
+            disp->SetDragStep(0.1, 1.f);
+          }
           // 発音数と使用 RAM は読むだけの表示なので、ダブルクリックでの入力を許さない
           if (b.isProperty && (b.access.propId == kAudioUnitCustomProperty_TotalRAM ||
                                (b.access.propId >= kAudioUnitCustomProperty_NoteOnTrack_1 &&
