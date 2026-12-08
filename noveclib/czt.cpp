@@ -14,6 +14,7 @@
 #include <math.h>
 
 #include "fft_czt.h"
+#include "../basefreqpick.h"
 
 #undef PI
 #define PI	3.1415926535897932384626433832795L	/* 円周率(π) */
@@ -173,9 +174,7 @@ int estimatebasefreq(short *src, int length)
 {
 	REAL	*real, *imag, *autoc;
 	czt_struct cztd;
-	int i, index=1, pitch, error, half=length/2;
-	if (half > 530)
-		half = 530;
+	int i, pitch, error;
 	
 	real = (REAL*)malloc(sizeof(REAL)*length);
 	imag = (REAL*)malloc(sizeof(REAL)*length);
@@ -188,6 +187,10 @@ int estimatebasefreq(short *src, int length)
 	error = czt_init(&cztd, length, length);
 	if (error) {
 		printf("error:%d\n",error);
+		free(real);
+		free(imag);
+		free(autoc);
+		return 0;
 	}
 	czt(&cztd, 0, real, imag);
 	
@@ -200,35 +203,7 @@ int estimatebasefreq(short *src, int length)
 	czt(&cztd, 1, real, imag);		/* 逆変換して自己相関を求める */
 	czt_end(&cztd);
 	
-	//負値をクリップさせる
-	for (i = 0; i < half; i++) {
-		if (real[i] < 0.0)
-			real[i] = 0.0;
-		imag[i] = real[i];
-	}
-	for (i = 0; i < half; i++)
-		if ((i % 2) == 0)
-            real[i] -= imag[i/2];
-		else
-            real[i] -= ((imag[i/2] + imag[i/2 + 1]) / 2);
-	//負値をクリップさせる
-	/*
-	for (i = 0; i < half; i++) {
-		if (real[i] < 0.0)
-			real[i] = 0.0;
-	}
-	*/
-	//ピッチ推定
-	for (i = 1; i < half; i++) {
-		if (real[i] > real[index]) {
-			index = i;
-		}
-	}
-	
-	if ( index == 0) {
-		index = 1;
-	}
-	pitch = length/index;
+	pitch = PickBaseCyclesFromACF(real, length);
 	
 	free(real);
 	free(imag);

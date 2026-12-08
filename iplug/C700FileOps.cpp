@@ -142,8 +142,9 @@ bool C700FileOps::LoadFromBRR(RawBRRFile* file)
       int length;
       buffer = new short[inst.brrSamples() * 2];
       brrdecode(inst.brrData(), buffer, inst.lp, 2);
-      length = (inst.brrSamples() - inst.brrLpSamples()) * 2;
-      pitch = estimatebasefreq(buffer + inst.brrLpSamples(), length);
+      // ループを 2 回デコードし、フィルタの状態が定常になった 2 周目の 1 ループ分を解析する
+      length = inst.brrSamples() - inst.brrLpSamples();
+      pitch = estimatebasefreq(buffer + inst.brrSamples(), length);
       if (pitch > 0)
         samplerate = length / (double)pitch * 440.0 * pow(2.0, -9.0 / 12);
       delete[] buffer;
@@ -275,8 +276,9 @@ bool C700FileOps::LoadFromSPC(SPCFile* file)
     {
       buffer = new short[brr.samples() * 2];
       brrdecode(brr.data, buffer, looppoint, 2);
-      length = ((brr.size - looppoint) * 2) / 9 * 16;
-      pitch = estimatebasefreq(buffer + looppoint / 9 * 16, length);
+      // ループを 2 回デコードし、フィルタの状態が定常になった 2 周目の 1 ループ分を解析する
+      length = (brr.size - looppoint) / 9 * 16;
+      pitch = estimatebasefreq(buffer + brr.size / 9 * 16, length);
       if (pitch > 0)
         samplerate = length / (double)pitch * 440.0 * pow(2.0, -9.0 / 12);
       delete[] buffer;
@@ -350,7 +352,8 @@ void C700FileOps::AutoCalcSampleRate()
   if (!brr || brr->data == NULL) return;
 
   int looppoint = (int)mHost->GetPropertyValue(kAudioUnitCustomProperty_LoopPoint);
-  if (looppoint == brr->size)
+  const bool hasLoop = looppoint != brr->size;
+  if (!hasLoop)
     looppoint = 0;
 
   const int key = (int)mHost->GetPropertyValue(kAudioUnitCustomProperty_BaseKey);
@@ -359,7 +362,8 @@ void C700FileOps::AutoCalcSampleRate()
   brrdecode(brr->data, buffer, 0, 0);
   const int length = (brr->size - looppoint) / 9 * 16;
   const int pitch = estimatebasefreq(buffer + looppoint / 9 * 16, length);
-  if (pitch > 0)
+  // ループしない波形で周期性が見つからなかったとき (1) は変更しない
+  if (pitch > (hasLoop ? 0 : 1))
   {
     const double samplerate = length / (double)pitch * 440.0 * pow(2.0, (key - 69.0) / 12);
     mHost->SetPropertyValue(kAudioUnitCustomProperty_Rate, samplerate);
@@ -374,7 +378,8 @@ void C700FileOps::AutoCalcBaseKey()
   if (!brr || brr->data == NULL) return;
 
   int looppoint = (int)mHost->GetPropertyValue(kAudioUnitCustomProperty_LoopPoint);
-  if (looppoint == brr->size)
+  const bool hasLoop = looppoint != brr->size;
+  if (!hasLoop)
     looppoint = 0;
 
   const double samplerate = mHost->GetPropertyValue(kAudioUnitCustomProperty_Rate);
@@ -383,10 +388,13 @@ void C700FileOps::AutoCalcBaseKey()
   brrdecode(brr->data, buffer, 0, 0);
   const int length = (brr->size - looppoint) / 9 * 16;
   const int pitch = estimatebasefreq(buffer + looppoint / 9 * 16, length);
-  if (pitch > 0)
+  // ループしない波形で周期性が見つからなかったとき (1) は変更しない
+  if (pitch > (hasLoop ? 0 : 1))
   {
     const double freq = samplerate / (length / (double)pitch);
-    const int key = log(freq) * 17.312 - 35.874;
+    int key = (int)floor(log(freq) * 17.312 - 36.376 + 0.5);
+    if (key < 0) key = 0;
+    if (key > 127) key = 127;
     mHost->SetPropertyValue(kAudioUnitCustomProperty_BaseKey, key);
   }
   delete[] buffer;

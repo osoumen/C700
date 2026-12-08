@@ -13,6 +13,7 @@
 #include <math.h>
 
 #include "czt.h"
+#include "basefreqpick.h"
 
 #undef PI
 #define PI	3.1415926535897932384626433832795	/* 円周率(π) */
@@ -242,9 +243,7 @@ int estimatebasefreq(short *src, int length)
 	
 	DSPSplitComplex	temp;
 	czt_struct cztd;
-	int i, index=1, pitch, error, half=length/2;
-	if (half > 530)
-		half = 530;
+	int i, pitch, error;
 	
 	temp.realp = (float*)malloc((sizeof(float)*length));
 	temp.imagp = (float*)malloc((sizeof(float)*length));
@@ -258,6 +257,8 @@ int estimatebasefreq(short *src, int length)
 #ifdef DEBUG_PRINT
 		printf("error:%d\n",error);
 #endif
+		free(temp.realp);
+		free(temp.imagp);
 		return 0;
 	}
 	czt(&cztd, FFT_FORWARD, &temp);
@@ -271,33 +272,7 @@ int estimatebasefreq(short *src, int length)
 	czt(&cztd, FFT_INVERSE, &temp);		/* 逆変換して自己相関を求める */
 	czt_end(&cztd);
 	
-	//負値をクリップさせる
-	for (i = 0; i < half; i++) {
-		if (temp.realp[i] < 0.0)
-			temp.realp[i] = 0.0;
-		temp.imagp[i] = temp.realp[i];
-	}
-	for (i = 0; i < half; i++) {
-		if ((i % 2) == 0)
-            temp.realp[i] -= temp.imagp[i/2];
-		else
-            temp.realp[i] -= ((temp.imagp[i/2] + temp.imagp[i/2 + 1]) / 2);
-	}
-	//負値をクリップさせる
-	/*
-	for (i = 0; i < half; i++) {
-		if (real[i] < 0.0)
-			real[i] = 0.0;
-	}
-	*/
-	//ピッチ推定
-	float	max;
-	vDSP_maxvi(temp.realp, 1, &max, (vDSP_Length*)&index, half);
-	
-	if ( index == 0) {
-		index = 1;
-	}
-	pitch = length/index;
+	pitch = PickBaseCyclesFromACF(temp.realp, length);
 	
 	free(temp.realp);
 	free(temp.imagp);
