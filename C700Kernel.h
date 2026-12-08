@@ -132,6 +132,8 @@ private:
 	int					mEditChannel;	// 編集中のチャンネル
 	bool				mOmniMode = false;	// 全MIDIchを1chとして扱い、Multi BankはAだけを使う
 	void				ApplyMultiModes();
+	int					EmptyProgramBank() const { return mOmniMode ? 1 : 0; }
+	void				ResetEmptyProgramBanks();
 	double				mTempo;
 	// MIDIチャンネルノート別発音数
 	int					mOnNotes[16];

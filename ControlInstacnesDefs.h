@@ -941,7 +941,7 @@ ControlInstances	sCntl[] = {
 		'text',	//sig
 		-1,	//id
 		0,	//command
-		84, 45, 58, 11,	//x,y,w,h
+		54, 45, 58, 11,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -1315,7 +1315,7 @@ ControlInstances	sCntl[] = {
 		'text',	//sig
 		-1,	//id
 		0,	//command
-		34, 45, 23, 11,	//x,y,w,h
+		6, 45, 23, 11,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -1793,7 +1793,7 @@ ControlInstances	sCntl[] = {
 		'AUid',	//sig
 		7,	//id
 		0,	//command
-		142, 43, 18, 12,	//x,y,w,h
+		112, 43, 18, 12,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -2643,7 +2643,7 @@ ControlInstances	sCntl[] = {
 		'AUid',	//sig
 		0,	//id
 		0,	//command
-		58, 43, 18, 12,	//x,y,w,h
+		30, 43, 18, 12,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -3113,6 +3113,40 @@ ControlInstances	sCntl[] = {
     {
 		'airy',	//sig
 		'cbtn',	//kind
+		"Multi Sample",	//title
+		0,	//Value
+		0,	//Minimum
+		1,	//Maximum
+		'user',	//sig
+		kControlOmniMultiSample,	//id
+		0,	//command
+		279, 47, 80, 12,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kLeftText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'airy',	//sig
+		'cbtn',	//kind
+		"Include in Multi",	//title
+		0,	//Value
+		0,	//Minimum
+		1,	//Maximum
+		'user',	//sig
+		kControlOmniIncludeInMulti,	//id
+		0,	//command
+		23, 91, 85, 12,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kLeftText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'airy',	//sig
+		'cbtn',	//kind
 		"Omni",	//title
 		0,	//Value
 		0,	//Minimum
@@ -3120,7 +3154,7 @@ ControlInstances	sCntl[] = {
 		'user',	//sig
 		kAudioUnitCustomProperty_OmniMode,	//id
 		0,	//command
-		162, 43, 34, 12,	//x,y,w,h
+		142, 43, 40, 12,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kLeftText,	//fontalign

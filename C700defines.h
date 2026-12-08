@@ -132,7 +132,10 @@ enum
     kControlButtonRecordSettingExit,
 
     kControlButtonLink,             // 複数インスタンスの連携の On/Off
-    kControlButtonLinkSettings      // 連携の役割の表示。押すと連携の設定を出す
+    kControlButtonLinkSettings,     // 連携の役割の表示。押すと連携の設定を出す
+
+    kControlOmniMultiSample,        // Omniモードの Multi Sample（Multi Bank A のパラメータ）
+    kControlOmniIncludeInMulti      // Omniモードで、編集中の音色を Multi Sample に含めるか（バンクが A か）
 };
 
 enum InstChangeFlag {

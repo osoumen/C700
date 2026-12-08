@@ -165,6 +165,7 @@ OSStatus C700Plugin::SetState(CFPropertyListRef pPropList)
   //   { UInt32 scope, UInt32 element, UInt32 count, { UInt32 paramID, Float32 value } * count } の繰り返し
   auto be32 = [](const uint8_t* p) { return (uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 8) | uint32_t(p[3]); };
   CFIndex pos = 0;
+  bool hasProgram2 = false;   // MIDI チャンネル毎の設定が無かった頃（オムニ専用だった頃）のデータには無い
   while (len - pos >= 12)
   {
     const uint32_t scope = be32(bytes + pos);
@@ -178,12 +179,19 @@ OSStatus C700Plugin::SetState(CFPropertyListRef pPropList)
       float value;
       std::memcpy(&value, &raw, sizeof(value));
       if (scope == kAudioUnitScope_Global && element == 0 && paramID < static_cast<uint32_t>(kNumberOfParameters))
+      {
         SetRealParamFunc(static_cast<int>(paramID), value, this);
+        if (paramID == kParam_program_2)
+          hasProgram2 = true;
+      }
     }
   }
 
-  // 音色と曲ごとの設定（旧 AU 版と同じく、パラメータの後に読む）
+  // 音色と曲ごとの設定（旧 AU 版と同じく、パラメータの後に読む）。
+  // Omni モードの項目が無いデータは Poly モードになる（表の初期値）が、オムニ専用だった頃のデータは Omni モードにする
   mKernel->RestoreStateFromDict(dict);
+  if (!hasProgram2 && !CFDictionaryContainsKey(dict, CFSTR("omnimode")))
+    mKernel->SetPropertyValue(kAudioUnitCustomProperty_OmniMode, 1);
   MarkLinkDirty();
 
   OnRestoreState();

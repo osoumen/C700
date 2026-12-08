@@ -18,6 +18,7 @@
 
 #include "C700Controls.h"
 
+#include <cstring>
 #include <map>
 #include <memory>
 #include <set>
@@ -328,6 +329,7 @@ struct BuildContext
 
   // Poly モードでだけ出す部品（チャンネルの選択と発音の表示、Multi Bank B〜D）。Omni モードでは隠す
   std::vector<IControl*> polyOnly;
+  std::vector<IControl*> omniOnly;   // Omni モードでだけ出す部品
 
   // 表の画像名の絵。コードで描く絵（C700Art.cpp）があればそれを、無ければ graphics/ の画像を使う
   C700Art LoadTitleBitmap(const char* title, int states)
@@ -425,10 +427,13 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
   int sharedParam = -1;
   bool shared = false;
   bool polyOnly = false;
-  auto attach = [g, group, &ctx, &sharedParam, &shared, &polyOnly](IControl* c) {
+  bool omniOnly = false;
+  auto attach = [g, group, &ctx, &sharedParam, &shared, &polyOnly, &omniOnly](IControl* c) {
     g->AttachControl(c, kNoTag, group ? group : "");
     if (polyOnly)
       ctx.polyOnly.push_back(c);
+    if (omniOnly)
+      ctx.omniOnly.push_back(c);
     if (shared)
       ctx.linkShared.push_back({ c, sharedParam,
                                  sharedParam >= 0 ? C700Kernel::GetParameterMin(sharedParam) : 0.,
@@ -443,7 +448,10 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
     polyOnly = (d.id >= kAudioUnitCustomProperty_NoteOnTrack_1 && d.id <= kAudioUnitCustomProperty_NoteOnTrack_16) ||
                (d.id >= kAudioUnitCustomProperty_MaxNoteTrack_1 && d.id <= kAudioUnitCustomProperty_MaxNoteTrack_16) ||
                (d.id >= kControlSelectTrack16 && d.id <= kControlSelectTrack1) ||
-               d.id == kParam_bankBmulti || d.id == kParam_bankCmulti || d.id == kParam_bankDmulti;
+               d.id == kParam_bankAmulti || d.id == kParam_bankBmulti || d.id == kParam_bankCmulti || d.id == kParam_bankDmulti ||
+               (d.id >= kControlBankDBtn && d.id <= kControlBankABtn) ||
+               (d.id == -1 && d.kind == 'stxt' && std::strcmp(d.title, "Bank") == 0);
+    omniOnly = d.id == kControlOmniMultiSample || d.id == kControlOmniIncludeInMulti;
     sharedParam = -1;
     shared = false;
     if (d.id >= 0 && d.id < kAudioUnitCustomProperty_Begin && d.id % 1000 < kNumberOfParameters)
@@ -538,6 +546,29 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
         b.isProperty = true;
         b.access.host = host;
         b.access.propId = c700link::kProp_On;
+        IText text = Text(9.f, COLOR_BLACK, kLabelFontID, EAlign::Near);
+        attach(Create<C700LabelOnOffButton>(b, r, ctx.checkBox, d.title, text));
+      }
+      else if (d.id == kControlOmniMultiSample && d.kind == 'cbtn' && ctx.checkBox.IsValid())
+      {
+        // Omni モードの Multi Sample。Omni モードではバンクは A だけなので、Multi Bank A のパラメータを A と書かずに出す
+        Binding b;
+        b.paramIdx = kParam_bankAmulti;
+        b.min = C700Kernel::GetParameterMin(kParam_bankAmulti);
+        b.max = C700Kernel::GetParameterMax(kParam_bankAmulti);
+        IText text = Text(9.f, COLOR_BLACK, kLabelFontID, EAlign::Near);
+        attach(Create<C700LabelOnOffButton>(b, r, ctx.checkBox, d.title, text));
+      }
+      else if (d.id == kControlOmniIncludeInMulti && d.kind == 'cbtn' && ctx.checkBox.IsValid())
+      {
+        // Omni モードで、編集中の音色を Multi Sample に含めるか。A〜D の選択の代わりで、含めるならバンク A、
+        // 含めないならバンク B にする（Omni モードでは B〜D はどれも Multi Sample にならない）
+        Binding b;
+        b.isProperty = true;
+        b.access.host = host;
+        b.access.propId = kAudioUnitCustomProperty_Bank;
+        b.access.toControl = [](double bank) { return bank == 0 ? 1. : 0.; };
+        b.access.fromControl = [](double on) { return on > 0.5 ? 0. : 1.; };
         IText text = Text(9.f, COLOR_BLACK, kLabelFontID, EAlign::Near);
         attach(Create<C700LabelOnOffButton>(b, r, ctx.checkBox, d.title, text));
       }
@@ -676,14 +707,25 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
   }
 }
 
-// Omni モードでは、チャンネルの選択と発音の表示、Multi Bank B〜D を隠す。何も描かず、描画の確認のたびにモードを見る
+// Omni モードでは、チャンネルの選択と発音の表示、Multi Bank B〜D、バンクの選択を隠し、Omni モード用の部品を出す。
+// 何も描かず、描画の確認のたびにモードを見る
+// 見張り役（これと C700LinkWatcher）は背景のすぐ後に置き、見張る部品より先に描画の確認（IsDirty）を受ける。
+// 後に置くと、見張り役が付けた描き直しの印を、確認の済んだ部品については iPlug2 がその回の終わりに消してしまい
+// （IGraphicsMac_view の render の SetAllControlsClean）、ほかの部品が描き直される回だと表示が変わらない
 class C700OmniWatcher : public IControl
 {
 public:
-  C700OmniWatcher(C700UIHost* host, const std::vector<IControl*>& items)
-  : IControl(IRECT()), mHost(host), mItems(items)
+  C700OmniWatcher(C700UIHost* host) : IControl(IRECT()), mHost(host)
   {
     SetIgnoreMouse(true);
+  }
+
+  // 部品を作り終えてから渡す
+  void SetItems(const std::vector<IControl*>& polyOnly, const std::vector<IControl*>& omniOnly)
+  {
+    mPolyOnly = polyOnly;
+    mOmniOnly = omniOnly;
+    mOmni = -1;
   }
 
   void Draw(IGraphics& g) override {}
@@ -691,18 +733,20 @@ public:
   bool IsDirty() override
   {
     const int omni = mHost->GetPropertyValue(kAudioUnitCustomProperty_OmniMode) > 0.5 ? 1 : 0;
-    if (omni != mOmni)
-    {
-      mOmni = omni;
-      for (IControl* c : mItems)
-        c->Hide(omni != 0);
-    }
+    if (omni == mOmni)
+      return false;
+    mOmni = omni;
+    for (IControl* c : mPolyOnly)
+      c->Hide(omni != 0);
+    for (IControl* c : mOmniOnly)
+      c->Hide(omni == 0);
     return false;
   }
 
 private:
   C700UIHost* mHost;
-  std::vector<IControl*> mItems;
+  std::vector<IControl*> mPolyOnly;
+  std::vector<IControl*> mOmniOnly;
   int mOmni = -1;
 };
 
@@ -711,10 +755,16 @@ private:
 class C700LinkWatcher : public IControl
 {
 public:
-  C700LinkWatcher(C700UIHost* host, const std::vector<BuildContext::LinkShared>& items)
-  : IControl(IRECT()), mHost(host), mItems(items)
+  C700LinkWatcher(C700UIHost* host) : IControl(IRECT()), mHost(host)
   {
     SetIgnoreMouse(true);
+  }
+
+  // 部品を作り終えてから渡す（C700OmniWatcher の説明を参照）
+  void SetItems(const std::vector<BuildContext::LinkShared>& items)
+  {
+    mItems = items;
+    mLinked = false;
   }
 
   void Draw(IGraphics& g) override {}
@@ -795,6 +845,12 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
     const float logoScale = gFontScale.count(logoFont) ? gFontScale[logoFont] : 1.f;
     g->AttachControl(new C700Background(g->GetBounds(), background, logoFont, logoScale));
   }
+
+  // 見張り役は部品より先に置く（C700OmniWatcher の説明を参照）。見張る部品は作り終えてから渡す
+  C700LinkWatcher* linkWatcher = new C700LinkWatcher(host);
+  C700OmniWatcher* omniWatcher = new C700OmniWatcher(host);
+  g->AttachControl(linkWatcher);
+  g->AttachControl(omniWatcher);
 
   // 部品の絵は、高解像度の画面でも鮮明になるようにコードで描く（旧 GUI の knobBack.png などの代わり）
   SetArtFont(kLabelFontID, gFontScale[kLabelFontID]);
@@ -898,10 +954,9 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
     g->ForControlInGroup(kHelpGroup, [](IControl* c) { c->Hide(true); });
   }
 
-  // 連携で親と共有する部品の無効化と、親の値の表示
-  g->AttachControl(new C700LinkWatcher(host, ctx.linkShared));
-  // Omni モードで隠す部品
-  g->AttachControl(new C700OmniWatcher(host, ctx.polyOnly));
+  // 連携で親と共有する部品の無効化と親の値の表示、Omni モードで切り替える部品
+  linkWatcher->SetItems(ctx.linkShared);
+  omniWatcher->SetItems(ctx.polyOnly, ctx.omniOnly);
 }
 
 #endif
