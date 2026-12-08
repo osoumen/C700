@@ -207,8 +207,15 @@ bool C700Plugin::ProcessLinkChild(int group, int port, int nFrames)
 
   Event e;
 
-  // 枠ごとのパラメータの変更。単独で動くときと同じく、ブロックの先頭で効く（MIDI イベントより先に積む）
-  const uint64_t dirty = mLinkParamDirty.exchange(0, std::memory_order_acquire);
+  // 枠ごとのパラメータの変更。単独で動くときと同じく、ブロックの先頭で効く（MIDI イベントより先に積む）。
+  // Omni モードでは Multi Bank B〜D を使わないので、Omni モードが変わったらその値も送り直す
+  uint64_t dirty = mLinkParamDirty.exchange(0, std::memory_order_acquire);
+  const bool omni = mKernel->IsOmniMode();
+  if (omni != mLinkSentOmni)
+  {
+    mLinkSentOmni = omni;
+    dirty |= (uint64_t(1) << kParam_bankBmulti) | (uint64_t(1) << kParam_bankCmulti) | (uint64_t(1) << kParam_bankDmulti);
+  }
   for (int id = 0; dirty && id < kNumberOfParameters; id++)
   {
     if (!(dirty & (uint64_t(1) << id)))
@@ -219,6 +226,8 @@ bool C700Plugin::ProcessLinkChild(int group, int port, int nFrames)
     pe.status = kParamStatus;
     pe.d1 = static_cast<uint8_t>(id);
     pe.value = mLinkParamValue[id].load(std::memory_order_relaxed);
+    if (omni && (id == kParam_bankBmulti || id == kParam_bankCmulti || id == kParam_bankDmulti))
+      pe.value = 0.f;
     if (!g.ports[port].Push(pe))
       g.droppedEvents.fetch_add(1, std::memory_order_relaxed);
   }
@@ -536,8 +545,18 @@ void C700Plugin::DispatchLinkEvent(const Event& e, int frame)
 void C700Plugin::UpdateLinkedParams(int port, C700Kernel* child)
 {
   for (int id = 0; id < kNumberOfParameters; id++)
-    if (IsSlotParam(id))
-      ApplySlotParam(port + 1, id, child->GetParameter(id));
+  {
+    if (!IsSlotParam(id))
+      continue;
+    float v = child->GetParameter(id);
+    if (id == kParam_bankBmulti)
+      v = child->IsMultiBankOn(1) ? v : 0.f;
+    else if (id == kParam_bankCmulti)
+      v = child->IsMultiBankOn(2) ? v : 0.f;
+    else if (id == kParam_bankDmulti)
+      v = child->IsMultiBankOn(3) ? v : 0.f;
+    ApplySlotParam(port + 1, id, v);
+  }
 }
 
 // 親: 子の枠を片付ける（子が外れたとき）

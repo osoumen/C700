@@ -111,6 +111,10 @@ public:
                                        void (*setParam)(int paramID, float value, void *userData), void *userData );
 	void			BeginRestorePGData() { mInRestoreParameters = true; }
 	void			EndRestorePGData() { mInRestoreParameters = false; }
+    // Omniモード。MIDIのチャンネルを1chにするのはプラグイン側（C700Plugin::HandleMidi）
+    bool    IsOmniMode() const { return mOmniMode; }
+    // Multi Bankの実際の設定。OmniモードではB〜Dは使わない
+    bool    IsMultiBankOn(int bank) const;
     // 実機（メインスレッドから呼ぶ）。連携の子は親に譲るため使わないようにする
 	bool	IsHwAvailable() { return mDriver.GetDsp()->IsHwAvailable(); }
 	void	SetHwEnabled(bool enable) { mDriver.GetDsp()->SetHwEnabled(enable); }
@@ -126,6 +130,8 @@ private:
 	
 	int					mEditProg;		// 編集中のプログラムNo.
 	int					mEditChannel;	// 編集中のチャンネル
+	bool				mOmniMode = false;	// 全MIDIchを1chとして扱い、Multi BankはAだけを使う
+	void				ApplyMultiModes();
 	double				mTempo;
 	// MIDIチャンネルノート別発音数
 	int					mOnNotes[16];

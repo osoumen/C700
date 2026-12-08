@@ -1,4 +1,4 @@
-//
+﻿//
 //  C700Properties.cpp
 //  C700
 //
@@ -1004,6 +1004,19 @@ PropertyDescription sPropertyDescription[] = {
         false,                                  // saveToGlobal
         "sr2",                                  // savekey
         31,                                     // defalutValue
+    },
+    {
+        // 保存されていない（この項目より前の）データはPolyモード。新しく起動したときはOmniモード（C700Kernelのコンストラクタ）
+        kAudioUnitCustomProperty_OmniMode,      // propId
+        sizeof(int),                            // outDataSize
+        false,                                  // outWritable
+        propertyDataTypeInt32,                  // dataType
+        false,                                  // readOnly
+        false,                                  // saveToProg
+        true,                                   // saveToSong
+        false,                                  // saveToGlobal
+        "omnimode",                             // savekey
+        0,                                      // defalutValue
     }
 };
 

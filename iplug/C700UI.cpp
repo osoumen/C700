@@ -326,6 +326,9 @@ struct BuildContext
   struct LinkShared { IControl* c; int paramIdx; double min, max; };
   std::vector<LinkShared> linkShared;
 
+  // Poly モードでだけ出す部品（チャンネルの選択と発音の表示、Multi Bank B〜D）。Omni モードでは隠す
+  std::vector<IControl*> polyOnly;
+
   // 表の画像名の絵。コードで描く絵（C700Art.cpp）があればそれを、無ければ graphics/ の画像を使う
   C700Art LoadTitleBitmap(const char* title, int states)
   {
@@ -421,8 +424,11 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
   // 表の項目が親と共有するもの（連携）なら、作った部品を ctx.linkShared に入れる
   int sharedParam = -1;
   bool shared = false;
-  auto attach = [g, group, &ctx, &sharedParam, &shared](IControl* c) {
+  bool polyOnly = false;
+  auto attach = [g, group, &ctx, &sharedParam, &shared, &polyOnly](IControl* c) {
     g->AttachControl(c, kNoTag, group ? group : "");
+    if (polyOnly)
+      ctx.polyOnly.push_back(c);
     if (shared)
       ctx.linkShared.push_back({ c, sharedParam,
                                  sharedParam >= 0 ? C700Kernel::GetParameterMin(sharedParam) : 0.,
@@ -434,6 +440,10 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
     const ControlInstances& d = table[i];
     const IRECT r = RectXYWH(d.x, d.y, d.w, d.h).GetTranslated(ox, oy);
 
+    polyOnly = (d.id >= kAudioUnitCustomProperty_NoteOnTrack_1 && d.id <= kAudioUnitCustomProperty_NoteOnTrack_16) ||
+               (d.id >= kAudioUnitCustomProperty_MaxNoteTrack_1 && d.id <= kAudioUnitCustomProperty_MaxNoteTrack_16) ||
+               (d.id >= kControlSelectTrack16 && d.id <= kControlSelectTrack1) ||
+               d.id == kParam_bankBmulti || d.id == kParam_bankCmulti || d.id == kParam_bankDmulti;
     sharedParam = -1;
     shared = false;
     if (d.id >= 0 && d.id < kAudioUnitCustomProperty_Begin && d.id % 1000 < kNumberOfParameters)
@@ -666,6 +676,36 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
   }
 }
 
+// Omni モードでは、チャンネルの選択と発音の表示、Multi Bank B〜D を隠す。何も描かず、描画の確認のたびにモードを見る
+class C700OmniWatcher : public IControl
+{
+public:
+  C700OmniWatcher(C700UIHost* host, const std::vector<IControl*>& items)
+  : IControl(IRECT()), mHost(host), mItems(items)
+  {
+    SetIgnoreMouse(true);
+  }
+
+  void Draw(IGraphics& g) override {}
+
+  bool IsDirty() override
+  {
+    const int omni = mHost->GetPropertyValue(kAudioUnitCustomProperty_OmniMode) > 0.5 ? 1 : 0;
+    if (omni != mOmni)
+    {
+      mOmni = omni;
+      for (IControl* c : mItems)
+        c->Hide(omni != 0);
+    }
+    return false;
+  }
+
+private:
+  C700UIHost* mHost;
+  std::vector<IControl*> mItems;
+  int mOmni = -1;
+};
+
 // 複数インスタンスの連携: 親につながっている子なら、親と共有する部品を無効にし、パラメータの部品には親の値を出す。
 // 何も描かず、描画の確認（IsDirty）のたびに状態を見る
 class C700LinkWatcher : public IControl
@@ -860,6 +900,8 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
 
   // 連携で親と共有する部品の無効化と、親の値の表示
   g->AttachControl(new C700LinkWatcher(host, ctx.linkShared));
+  // Omni モードで隠す部品
+  g->AttachControl(new C700OmniWatcher(host, ctx.polyOnly));
 }
 
 #endif

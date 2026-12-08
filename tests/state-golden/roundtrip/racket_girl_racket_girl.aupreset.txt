@@ -71,6 +71,7 @@ song.eqband3 = 1
 song.eqband4 = 1
 song.eqband5 = 1
 song.fademstimeforspc = 5000
+song.omnimode = 0
 song.recordbeatendpos = 0
 song.recordloopstartbeatpos = 0
 song.recordstartbeatpos = 0

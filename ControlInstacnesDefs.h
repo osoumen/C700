@@ -3113,6 +3113,23 @@ ControlInstances	sCntl[] = {
     {
 		'airy',	//sig
 		'cbtn',	//kind
+		"Omni",	//title
+		0,	//Value
+		0,	//Minimum
+		1,	//Maximum
+		'user',	//sig
+		kAudioUnitCustomProperty_OmniMode,	//id
+		0,	//command
+		162, 43, 34, 12,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kLeftText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'airy',	//sig
+		'cbtn',	//kind
 		"Link",	//title
 		0,	//Value
 		0,	//Minimum

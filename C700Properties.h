@@ -124,6 +124,8 @@ enum
     
     // 新規追加する場合は必ずこの後に追加すること
     
+    kAudioUnitCustomProperty_OmniMode,          // int 1: 全MIDIchを1chとして扱う（最初期の仕様）、0: MIDIch毎に鳴らす
+    
     kAudioUnitCustomProperty_End,
     kNumberOfProperties = kAudioUnitCustomProperty_End-kAudioUnitCustomProperty_Begin
 };

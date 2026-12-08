@@ -97,6 +97,27 @@ C700Kernel::C700Kernel()
     
 	// 音源にプログラムのメモリを渡す
 	mDriver.SetVPSet(mVPset);
+	
+	// 新しく起動したときはOmniモード（保存されていたデータを読むときはPolyモードにしてから読む）
+	mOmniMode = true;
+	ApplyMultiModes();
+}
+
+//-----------------------------------------------------------------------------
+bool C700Kernel::IsMultiBankOn(int bank) const
+{
+	static const int params[4] = { kParam_bankAmulti, kParam_bankBmulti, kParam_bankCmulti, kParam_bankDmulti };
+	if (bank < 0 || bank > 3 || (mOmniMode && bank > 0)) {
+		return false;
+	}
+	return const_cast<C700Kernel*>(this)->GetParameter(params[bank]) != 0;
+}
+
+void C700Kernel::ApplyMultiModes()
+{
+	for (int bank=1; bank<4; bank++) {
+		mDriver.SetMultiMode(bank, IsMultiBankOn(bank));
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -293,15 +314,15 @@ bool C700Kernel::SetParameter( int id, float value )
 			break;
 			
 		case kParam_bankBmulti:
-			mDriver.SetMultiMode(1, value==0 ? false:true);
+			mDriver.SetMultiMode(1, value!=0 && !mOmniMode);
 			break;
 			
 		case kParam_bankCmulti:
-			mDriver.SetMultiMode(2, value==0 ? false:true);
+			mDriver.SetMultiMode(2, value!=0 && !mOmniMode);
 			break;
 			
 		case kParam_bankDmulti:
-			mDriver.SetMultiMode(3, value==0 ? false:true);
+			mDriver.SetMultiMode(3, value!=0 && !mOmniMode);
 			break;
 			
         case kParam_alwaysDelayNote:
@@ -388,6 +409,9 @@ float C700Kernel::GetPropertyValue( int inID )
 			
 		case kAudioUnitCustomProperty_EditingChannel:
 			return mEditChannel;
+			
+		case kAudioUnitCustomProperty_OmniMode:
+			return mOmniMode ? 1.0f : 0.0f;
 			
 		case kAudioUnitCustomProperty_TotalRAM:
 			return GetTotalRAM();
@@ -734,9 +758,27 @@ bool C700Kernel::SetPropertyValue( int inID, float value )
 			return true;
 		}
 			
+		case kAudioUnitCustomProperty_OmniMode:
+		{
+			const bool omni = value != 0;
+			if (omni != mOmniMode) {
+				mOmniMode = omni;
+				ApplyMultiModes();
+				if (omni) {
+					// 2〜16chで鳴っている音は、ノートオフが1chに来るので止めておく
+					for (int ch=1; ch<16; ch++) {
+						HandleAllNotesOff(ch, 0);
+					}
+					// 編集するチャンネルは1chだけ
+					SetPropertyValue(kAudioUnitCustomProperty_EditingChannel, 0);
+				}
+			}
+			return true;
+		}
+			
 		case kAudioUnitCustomProperty_EditingChannel:
 		{
-			mEditChannel = value;
+			mEditChannel = mOmniMode ? 0 : value;
 			if (mEditChannel>15) mEditChannel=15;
 			if (mEditChannel<0) mEditChannel=0;
 			// 変更したチャンネルのプログラムチェンジを取得してmEditProgに設定する
@@ -2206,6 +2248,10 @@ void C700Kernel::RestoreStateChunk( const void *data, int byteSize, bool isPrese
 	int editChannel = 0;
 	
 	BeginRestorePGData();
+	if ( isPreset == false ) {
+		// Omniモードの項目が無い（追加前の）データはPolyモード
+		SetPropertyValue(kAudioUnitCustomProperty_OmniMode, 0);
+	}
 	while ( byteSize - saveChunk->GetDataPos() > (int)sizeof( ChunkReader::MyChunkHead ) ) {
 		int		ckType;
 		long	ckSize;

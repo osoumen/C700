@@ -169,6 +169,7 @@ private:
   bool mLinkWasRunning = false;
   bool mLinkWasParent = false;
   bool mLinkForwarding = false;           // 子で、親に鳴らしてもらっている
+  bool mLinkSentOmni = true;              // 子で、親に送った Multi Bank B〜D の値が Omni モードのものか
   static void PropertyNotifyFunc(int propID, void* userData);
   static void ParameterSetFunc(int paramID, float value, void* userData);
   static void SetRealParamFunc(int paramID, float value, void* userData);

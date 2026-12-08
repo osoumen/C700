@@ -335,6 +335,9 @@ void C700Plugin::ProcessMidiMsg(const IMidiMsg& msg)
 
 void C700Plugin::HandleMidi(int status, int d1, int d2, int frame)
 {
+  // Omni モードでは、どのチャンネルのメッセージも 1ch として扱う（連携の子なら、親の自分の枠の 1ch になる）
+  if (mKernel->IsOmniMode() && status >= 0x80 && status < 0xf0)
+    status &= 0xf0;
   if (mLinkActive.load(std::memory_order_acquire) == 0)
   {
     DispatchToKernel(status, d1, d2, frame);
