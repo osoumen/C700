@@ -777,7 +777,7 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
     ctx.showRecorder(false);
   }
 
-  // 複数インスタンスの連携の設定（試作。C700Link.h）。録音設定の画面の左下の「Link...」ボタンから出す
+  // 複数インスタンスの連携の設定（C700Link.h）。録音設定の画面の左下の「Link...」ボタンから出す
   {
     static const char* kLinkGroup = "link";
     auto showLink = [g](bool show) { g->ForControlInGroup(kLinkGroup, [show](IControl* c) { c->Hide(!show); }); };
@@ -794,7 +794,7 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
     const IRECT view(88.f, 110.f, 448.f, 266.f);
     g->AttachControl(new C700ClickArea(g->GetBounds()), kNoTag, kLinkGroup);
     g->AttachControl(new IPanelControl(view, IColor(255, 144, 144, 144)), kNoTag, kLinkGroup);
-    g->AttachControl(new ITextControl(RectXYWH(view.L + 10.f, view.T + 8.f, 340.f, 12.f), "Multi-instance link (prototype)", label, COLOR_TRANSPARENT),
+    g->AttachControl(new ITextControl(RectXYWH(view.L + 10.f, view.T + 8.f, 340.f, 12.f), "Multi-instance link", label, COLOR_TRANSPARENT),
                      kNoTag, kLinkGroup);
 
     float y = view.T + 28.f;

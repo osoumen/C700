@@ -1,4 +1,4 @@
-﻿// 複数インスタンスの連携（試作）。C700Link.h 参照
+﻿// 複数インスタンスの連携。C700Link.h 参照
 #include "C700Link.h"
 
 namespace c700link

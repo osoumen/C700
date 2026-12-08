@@ -1,4 +1,4 @@
-﻿// C700 の iPlug2 版: 複数インスタンスの連携（試作）。仕組みは C700Link.h 参照
+﻿// C700 の iPlug2 版: 複数インスタンスの連携。仕組みは C700Link.h 参照
 #include "C700Kernel.h"   // iPlug2 のヘッダより先に読み込む（C700Plugin.cpp 参照）
 #include "C700Plugin.h"
 

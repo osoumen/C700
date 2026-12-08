@@ -83,7 +83,7 @@ private:
   // slot は親のドライバでの枠（0 = 自分、1〜 = 子）。チャンネルは slot * 16 + MIDI ch になる
   void DispatchToKernel(int status, int d1, int d2, int frame, int slot = 0);
 
-  // 複数インスタンスの連携（試作。C700Link.h）
+  // 複数インスタンスの連携（C700Link.h）
   void ApplyLinkSettings();               // 設定を変えたあとに呼ぶ（UI スレッドか状態の復元から）
   void ReleaseLink();
   int LinkDelaySamples() const;
