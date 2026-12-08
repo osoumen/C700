@@ -151,6 +151,9 @@ public:
     
     // 外部から呼び出して動作状態を変更する関数
     void                SetNoteOffIntervalCycles(int cycles) { mNoteOffIntervalCycles = cycles; }
+    // true: モノモードで押さえているノートを覚えておき、鳴っている音を離したら、まだ押さえている一つ前のノートを鳴らす
+    // false: 以前の動作（鳴っている音を離すと止まる）
+    void                SetMonoNoteStack(bool on) { mMonoNoteStack = on; }
     int                 GetNoteOffIntervalCycles() { return mNoteOffIntervalCycles; }
     void                changeChLimit( int ch, int value );
     
@@ -193,6 +196,7 @@ protected:
     virtual int         getKeyOnPriority(int ch, int note) = 0;
     virtual int         getReleasePriority(int ch, int note) = 0;
     virtual bool        isMonoMode(int ch, int note) = 0;
+    virtual bool        isMonoLegato(int ch, int note) = 0;  // モノモードで、鳴っている間のノートオンをレガートにするか
     virtual bool        isPatchLoaded(int ch, int note) = 0;
     virtual float       getPortamentFreq() = 0;    // ポルタメント処理の１秒間の解像度
     
@@ -209,6 +213,28 @@ private:
     std::list<MIDIEvt>	mMIDIEvt;			//受け取ったイベントのキュー
     std::list<MIDIEvt>	mDelayedEvt;		//遅延実行イベントのキュー
     int                 mNoteOffIntervalCycles;
+    
+    // モノモードで押さえているノート（チャンネルごと、後に押したものほど後ろ）
+    static const int    kMonoStackSize = 8;
+    struct MonoNote {
+        uint8_t     note;
+        uint8_t     velo;
+        uint32_t    uniqueID;
+    };
+    struct MonoNoteStack {
+        int         count;
+        MonoNote    notes[kMonoStackSize];
+    };
+    bool                mMonoNoteStack;
+    MonoNoteStack       mMonoNotes[kNumDriverChannels];
+    
+    void                clearMonoNotes(int ch);
+    void                pushMonoNote(int ch, uint8_t note, uint8_t velo, uint32_t uniqueID);
+    void                removeMonoNote(int ch, uint32_t uniqueID);
+    bool                retriggerMonoNote(const MIDIEvt *noteOff);
+    void                startNoteOn(const MIDIEvt *evt);
+    // モノモードのボイスはチャンネルごとに固定。連携の枠ごとにずらす（枠 0 は ch & 7 のまま）
+    static int          monoVoiceOfChannel(int ch) { return ((ch & 0x0f) + LinkSlotOfChannel(ch)) & 0x07; }
     
     // RPN, NRPNなど内部的に呼び出される関数
     void                parseRPNLSB(int ch, int value);

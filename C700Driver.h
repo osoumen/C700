@@ -131,6 +131,7 @@ protected:
     virtual int         getKeyOnPriority(int ch, int note);
     virtual int         getReleasePriority(int ch, int note);
     virtual bool        isMonoMode(int ch, int note);
+    virtual bool        isMonoLegato(int ch, int note);
     virtual bool        isPatchLoaded(int ch, int note);
 
 private:

@@ -78,6 +78,7 @@ enum {
     kParam_voiceAllocMode,
     kParam_fastReleaseAsKeyOff,
     kParam_gain,                // このインスタンスの音量 [dB]。各ボイスの音量に掛ける（連携の子でも効く）
+    kParam_legacyMonoMode,      // 1: モノモードを以前の動作にする（ノートを覚えず、鳴っている音を離すと止まる）。0: 押さえているノートを覚えて、離したら前のノートに戻る
     
     kNumberOfParameters
 };
@@ -165,6 +166,7 @@ enum InstChangeFlag {
     HAS_PMON            = 1 << 21,
     HAS_NOISEON         = 1 << 22,
     HAS_SR2             = 1 << 23,
+    HAS_MONOLEGATO      = 1 << 24,
 };
 
 static const int kMaximumVoices = 16;
@@ -203,6 +205,7 @@ public:
     bool        isEmphasized;
     bool        sustainMode;
     bool        monoMode;
+    bool        monoLegato;     // モノモードで、前の音が鳴っている間のノートオンをレガートで鳴らす（false ならキーオンし直す）
     bool        portamentoOn;
     bool        pmOn;
     bool        noiseOn;

@@ -160,6 +160,7 @@ bool RawBRRFile::tryLoad(bool noLoopPoint)
 	mInst.echo = false;
 	mInst.bank = 0;
     mInst.monoMode = false;
+    mInst.monoLegato = true;
     mInst.portamentoOn = false;
     mInst.pmOn = false;
     mInst.noiseOn = false;
@@ -257,6 +258,12 @@ bool RawBRRFile::tryLoad(bool noLoopPoint)
 			fscanf(fp, "%d", &val );
 			mInst.monoMode = val?true:false;
 			mHasData |= HAS_MONOMODE;
+		}
+        else if ( strcmp(buf, "monoLegato")==0 ) {
+			int	val;
+			fscanf(fp, "%d", &val );
+			mInst.monoLegato = val?true:false;
+			mHasData |= HAS_MONOLEGATO;
 		}
 		else if ( strcmp(buf, "portamentoOn")==0 ) {
 			int	val;
@@ -359,6 +366,7 @@ bool RawBRRFile::Write()
     fprintf(fp, "noiseon=%d\n",mInst.noiseOn?1:0);
 	fprintf(fp, "bank=%d\n",mInst.bank);
     fprintf(fp, "monoMode=%d\n",mInst.monoMode?1:0);
+    fprintf(fp, "monoLegato=%d\n",mInst.monoLegato?1:0);
     fprintf(fp, "portamentoOn=%d\n",mInst.portamentoOn?1:0);
     fprintf(fp, "portamentoRate=%d\n",mInst.portamentoRate);
     fprintf(fp, "noteOnPriority=%d\n",mInst.noteOnPriority);

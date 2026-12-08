@@ -85,6 +85,7 @@ C700Kernel::C700Kernel()
         
         mVPset[i].sustainMode = mPropertyParams[kAudioUnitCustomProperty_SustainMode].defaultValue!=0?true:false;
         mVPset[i].monoMode = mPropertyParams[kAudioUnitCustomProperty_MonoMode].defaultValue!=0?true:false;
+        mVPset[i].monoLegato = mPropertyParams[kAudioUnitCustomProperty_MonoLegato].defaultValue!=0?true:false;
         mVPset[i].portamentoOn = mPropertyParams[kAudioUnitCustomProperty_PortamentoOn].defaultValue!=0?true:false;
         mVPset[i].portamentoRate = mPropertyParams[kAudioUnitCustomProperty_PortamentoRate].defaultValue;
         mVPset[i].noteOnPriority = mPropertyParams[kAudioUnitCustomProperty_NoteOnPriority].defaultValue;
@@ -349,6 +350,10 @@ bool C700Kernel::SetParameter( int id, float value )
             mDriver.SetGain(value);
             break;
             
+        case kParam_legacyMonoMode:
+            mDriver.SetMonoNoteStack(value==0 ? true:false);
+            break;
+            
 		default:
 			return false;
 	}
@@ -475,6 +480,9 @@ float C700Kernel::GetPropertyValue( int inID )
             
         case kAudioUnitCustomProperty_MonoMode:
             return mVPset[mEditProg].monoMode ? 1.0f:.0f;
+            
+        case kAudioUnitCustomProperty_MonoLegato:
+            return mVPset[mEditProg].monoLegato ? 1.0f:.0f;
             
         case kAudioUnitCustomProperty_PortamentoOn:
             return mVPset[mEditProg].portamentoOn ? 1.0f:.0f;
@@ -893,6 +901,10 @@ bool C700Kernel::SetPropertyValue( int inID, float value )
             
         case kAudioUnitCustomProperty_MonoMode:
             mVPset[mEditProg].monoMode = boolData;
+            return true;
+            
+        case kAudioUnitCustomProperty_MonoLegato:
+            mVPset[mEditProg].monoLegato = boolData;
             return true;
 
         case kAudioUnitCustomProperty_PortamentoOn:
@@ -1958,6 +1970,8 @@ void C700Kernel::RestorePGDataDic(CFPropertyListRef data, int pgnum)
 	CFDictionaryRef dict = static_cast<CFDictionaryRef>(data);
 	
     SetProgramName(""); // 文字列型は初期値が設定できないのでここで設定する
+    // この項目が無かったバージョンのデータでは保存されていないので、初期値（以前の動作）にしておく
+    SetPropertyValue(kAudioUnitCustomProperty_MonoLegato, mPropertyParams[kAudioUnitCustomProperty_MonoLegato].defaultValue);
     
     bool    isSustainModeSet = false;
     bool    isSourceFileRefSet = false;
@@ -2273,6 +2287,8 @@ void C700Kernel::RestoreStateChunk( const void *data, int byteSize, bool isPrese
 	// MIDIチャンネル毎の設定が無かった頃（オムニ専用だった頃）のデータはOmniモード
 	bool hasOmniMode = false;
 	bool hasProgram2 = false;
+	// モノモードの動作の項目が無い（追加前の）データは、以前の動作にする
+	bool hasLegacyMonoMode = false;
 	
 	BeginRestorePGData();
 	if ( isPreset == false ) {
@@ -2290,6 +2306,9 @@ void C700Kernel::RestoreStateChunk( const void *data, int byteSize, bool isPrese
 			setParam(ckType, param, userData);
 			if ( ckType == kParam_program_2 ) {
 				hasProgram2 = true;
+			}
+			if ( ckType == kParam_legacyMonoMode ) {
+				hasLegacyMonoMode = true;
 			}
 		}
 		else if ( ckType == CKID_PROGRAM_TOTAL ) {
@@ -2334,6 +2353,10 @@ void C700Kernel::RestoreStateChunk( const void *data, int byteSize, bool isPrese
 	}
 	if ( isPreset == false && hasOmniMode == false && hasProgram2 == false ) {
 		SetPropertyValue(kAudioUnitCustomProperty_OmniMode, 1);
+	}
+	if ( isPreset == false && hasLegacyMonoMode == false ) {
+		// 範囲が 0〜1 なので、正規化値でも実際の値でも 1 は 1
+		setParam(kParam_legacyMonoMode, 1.0f, userData);
 	}
 	SetPropertyValue(kAudioUnitCustomProperty_EditingChannel, editChannel);
 	SetPropertyValue(kAudioUnitCustomProperty_EditingProgram, editProg);

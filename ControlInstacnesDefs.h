@@ -2381,6 +2381,23 @@ ControlInstances	sCntl[] = {
     {
 		'airy',	//sig
 		'cbtn',	//kind
+		"Legato",	//title
+		0,	//Value
+		0,	//Minimum
+		1,	//Maximum
+		'user',	//sig
+		kAudioUnitCustomProperty_MonoLegato,	//id
+		0,	//command
+		414, 124, 38, 14,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kCenterText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'airy',	//sig
+		'cbtn',	//kind
 		"Glide",	//title
 		0,	//Value
 		0,	//Minimum
@@ -2388,7 +2405,7 @@ ControlInstances	sCntl[] = {
 		'user',	//sig
 		kAudioUnitCustomProperty_PortamentoOn,	//id
 		0,	//command
-		414, 124, 35, 14,	//x,y,w,h
+		414, 135, 35, 14,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -2405,7 +2422,7 @@ ControlInstances	sCntl[] = {
 		'text',	//sig
 		-1,	//id
 		0,	//command
-		414, 137, 33, 12,	//x,y,w,h
+		414, 150, 22, 12,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kLeftText,	//fontalign
@@ -2422,7 +2439,7 @@ ControlInstances	sCntl[] = {
 		'user',	//sig
 		kAudioUnitCustomProperty_PortamentoRate,	//id
 		0,	//command
-		414, 148, 24, 12,	//x,y,w,h
+		434, 148, 20, 12,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign

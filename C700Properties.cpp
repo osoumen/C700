@@ -1029,6 +1029,19 @@ PropertyDescription sPropertyDescription[] = {
         false,                                  // saveToSong
         true,                                   // saveToGlobal
         "",                                     // savekey
+    },
+    {
+        // 保存されていない（この項目より前の）データはレガート（以前の動作）
+        kAudioUnitCustomProperty_MonoLegato,    // propId
+        sizeof(bool),                           // outDataSize
+        false,                                  // outWritable
+        propertyDataTypeBool,                   // dataType
+        false,                                  // readOnly
+        true,                                   // saveToProg
+        false,                                  // saveToSong
+        false,                                  // saveToGlobal
+        "monolegato",                           // savekey
+        1,                                      // defalutValue
     }
 };
 

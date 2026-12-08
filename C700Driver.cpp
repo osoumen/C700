@@ -826,6 +826,12 @@ bool C700Driver::isMonoMode(int ch, int note)
 }
 
 //-----------------------------------------------------------------------------
+bool C700Driver::isMonoLegato(int ch, int note)
+{
+    return getChannelVP(ch, note).monoLegato;
+}
+
+//-----------------------------------------------------------------------------
 bool C700Driver::handleNoteOnFirst( uint8_t vo, uint8_t midiCh, uint8_t note, uint8_t velo, bool isLegato, int killedMidiCh )
 {
     if (!isLegato) {

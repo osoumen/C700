@@ -173,6 +173,7 @@ bool C700FileOps::LoadFromBRR(RawBRRFile* file)
   }
   if (hasFlg & HAS_SUSTAINMODE) mHost->SetPropertyValue(kAudioUnitCustomProperty_SustainMode, inst.sustainMode ? 1.0f : .0f);
   if (hasFlg & HAS_MONOMODE) mHost->SetPropertyValue(kAudioUnitCustomProperty_MonoMode, inst.monoMode ? 1.0f : .0f);
+  if (hasFlg & HAS_MONOLEGATO) mHost->SetPropertyValue(kAudioUnitCustomProperty_MonoLegato, inst.monoLegato ? 1.0f : .0f);
   if (hasFlg & HAS_PORTAMENTOON) mHost->SetPropertyValue(kAudioUnitCustomProperty_PortamentoOn, inst.portamentoOn ? 1.0f : .0f);
   if (hasFlg & HAS_PORTAMENTORATE) mHost->SetPropertyValue(kAudioUnitCustomProperty_PortamentoRate, inst.portamentoRate);
   if (hasFlg & HAS_NOTEONPRIORITY) mHost->SetPropertyValue(kAudioUnitCustomProperty_NoteOnPriority, inst.noteOnPriority);
