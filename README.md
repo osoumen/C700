@@ -58,7 +58,7 @@
   <dd>On(Omniモード): どのMIDIチャンネルのメッセージも、1chとして扱います。初期のC700と同じ、1つのインスタンスで1パートを鳴らす使い方です。</dd>
   <dd>トラック1-16の表示とバンクの選択は隠れ、Multi Bankの代わりに次の2つが表示されます。</dd>
   <dd>Multi Sample: Onにすると、"Include in Multi"をOnにした波形をまとめて1つの音色として扱い、LowKey, HighKeyの設定でキーマッピングを行います(PolyモードのMulti Bank Aと同じ設定です)。</dd>
-  <dd>Include in Multi: 編集中の波形を、Multi Sampleに含めるかどうかを設定します(OnでバンクA、OffでバンクBになります)。Omniモードで新しく読み込んだ波形はOffです。</dd>
+  <dd>Include in Multi: 編集中の波形を、Multi Sampleに含めるかどうかを設定します(OnでバンクA、OffでバンクBになります)。</dd>
   <dd>Off(Polyモード): MIDIチャンネル毎に、別々のプログラムで鳴らします。</dd>
   <dd>新しく起動したときはOmniモードです。この設定が追加される前に保存されたデータは、Polyモードで読み込まれます。ただし、MIDIチャンネル毎の設定が無かった頃(オムニモード専用だった頃)のデータは、Omniモードで読み込まれます。</dd>
   <dd>Omniモードでも、複数インスタンスの連携は使えます。</dd>

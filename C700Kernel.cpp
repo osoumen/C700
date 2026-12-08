@@ -101,20 +101,6 @@ C700Kernel::C700Kernel()
 	// 新しく起動したときはOmniモード（保存されていたデータを読むときはPolyモードにしてから読む）
 	mOmniMode = true;
 	ApplyMultiModes();
-	ResetEmptyProgramBanks();
-}
-
-//-----------------------------------------------------------------------------
-// 波形の無いプログラムのバンクを、モードに合わせた初期値にする。
-// OmniモードではバンクAの波形がMulti Sampleに含まれるので、新しく読み込んだ波形は含めない（バンクB）ようにする。
-// Polyモードでは今までどおりバンクA。波形の無いプログラムはキーマップに入らないので、発音には影響しない
-void C700Kernel::ResetEmptyProgramBanks()
-{
-	for (int i=0; i<128; i++) {
-		if (!mVPset[i].hasBrrData()) {
-			mVPset[i].bank = EmptyProgramBank();
-		}
-	}
 }
 
 //-----------------------------------------------------------------------------
@@ -794,10 +780,6 @@ bool C700Kernel::SetPropertyValue( int inID, float value )
 			if (omni != mOmniMode) {
 				mOmniMode = omni;
 				ApplyMultiModes();
-				if (!mInRestoreParameters) {
-					// 状態の復元中は、読み終えてから行う（まだ読んでいない音色のバンクを変えないため）
-					ResetEmptyProgramBanks();
-				}
 				if (omni) {
 					// 2〜16chで鳴っている音は、ノートオフが1chに来るので止めておく
 					for (int ch=1; ch<16; ch++) {
@@ -1194,9 +1176,6 @@ bool C700Kernel::SetBRRData( const unsigned char *data, int size, int prog, bool
 		if (mVPset[prog].hasBrrData()) {
             mVPset[prog].releaseBrr();
 			mVPset[prog].pgname[0] = 0;
-			if (!mInRestoreParameters) {
-				mVPset[prog].bank = EmptyProgramBank();
-			}
             // 波形メモリの解放
             mDriver.DelBrrSample(prog);
 			if ( propertyNotifyFunc ) {
@@ -1258,7 +1237,7 @@ bool C700Kernel::SelectPreset( int num )
 			mVPset[0].highkey=127;
 			mVPset[0].loop=true;
 			mVPset[0].echo=false;
-			mVPset[0].bank=EmptyProgramBank();   // Omniモードでは Multi Sample に含めない
+			mVPset[0].bank=0;
 			mVPset[0].lp=18;
 			mVPset[0].rate=28160.0;
 			mVPset[0].volL=100;
@@ -1271,7 +1250,7 @@ bool C700Kernel::SelectPreset( int num )
 			mVPset[1].highkey=127;
 			mVPset[1].loop=true;
 			mVPset[1].echo=true;
-			mVPset[1].bank=EmptyProgramBank();   // Omniモードでは Multi Sample に含めない
+			mVPset[1].bank=0;
 			mVPset[1].lp=9;
 			mVPset[1].rate=28160.0;
 			mVPset[1].volL=100;
@@ -1284,7 +1263,7 @@ bool C700Kernel::SelectPreset( int num )
 			mVPset[2].highkey=127;
 			mVPset[2].loop=true;
 			mVPset[2].echo=true;
-			mVPset[2].bank=EmptyProgramBank();   // Omniモードでは Multi Sample に含めない
+			mVPset[2].bank=0;
 			mVPset[2].lp=9;
 			mVPset[2].rate=28160.0;
 			mVPset[2].volL=100;
@@ -1297,7 +1276,7 @@ bool C700Kernel::SelectPreset( int num )
 			mVPset[3].highkey=127;
 			mVPset[3].loop=true;
 			mVPset[3].echo=true;
-			mVPset[3].bank=EmptyProgramBank();   // Omniモードでは Multi Sample に含めない
+			mVPset[3].bank=0;
 			mVPset[3].lp=9;
 			mVPset[3].rate=28160.0;
 			mVPset[3].volL=100;
@@ -1310,7 +1289,7 @@ bool C700Kernel::SelectPreset( int num )
 			mVPset[4].highkey=127;
 			mVPset[4].loop=true;
 			mVPset[4].echo=true;
-			mVPset[4].bank=EmptyProgramBank();   // Omniモードでは Multi Sample に含めない
+			mVPset[4].bank=0;
 			mVPset[4].lp=9;
 			mVPset[4].rate=28160.0;
 			mVPset[4].volL=100;
@@ -2097,7 +2076,6 @@ void C700Kernel::RestoreStateFromDict(CFDictionaryRef dict)
     // EditChanの方が後に設定されてしまうとうまく復元されない
     RestorePropertyFromDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingChannel]);
     RestorePropertyFromDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingProgram]);
-    ResetEmptyProgramBanks();
     EndRestorePGData();
 }
 
@@ -2352,9 +2330,6 @@ void C700Kernel::RestoreStateChunk( const void *data, int byteSize, bool isPrese
 	}
 	if ( isPreset == false && hasOmniMode == false && hasProgram2 == false ) {
 		SetPropertyValue(kAudioUnitCustomProperty_OmniMode, 1);
-	}
-	if ( isPreset == false ) {
-		ResetEmptyProgramBanks();
 	}
 	SetPropertyValue(kAudioUnitCustomProperty_EditingChannel, editChannel);
 	SetPropertyValue(kAudioUnitCustomProperty_EditingProgram, editProg);

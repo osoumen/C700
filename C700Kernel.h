@@ -134,8 +134,6 @@ private:
 	float				mUIScale = 1.0f;	// GUIの拡大率（初期設定に保存する）
 	bool				mInRestoreGlobal = false;	// 初期設定の読み込み中
 	void				ApplyMultiModes();
-	int					EmptyProgramBank() const { return mOmniMode ? 1 : 0; }
-	void				ResetEmptyProgramBanks();
 	double				mTempo;
 	// MIDIチャンネルノート別発音数
 	int					mOnNotes[16];
