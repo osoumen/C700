@@ -21,6 +21,8 @@
 #include <climits>
 #include <mutex>
 
+#include "C700Properties.h"
+
 class C700Kernel;
 
 namespace c700link
@@ -34,6 +36,8 @@ namespace c700link
     kProp_Delay,          // 親の遅延（kDelayChoices の番号）
     kProp_Status,         // 状態の文字列（読み出しだけ）
     kProp_Hint,           // 状態の 2 行目（案内。読み出しだけ）
+    kProp_LinkedChild,    // 親につながっている子なら 1（読み出しだけ。GUI が共有する部品を無効にする）
+    kProp_DisplayParamBase = 81000,   // + パラメータの番号: 表示する値。親につながっている子で、親と共有するパラメータなら親の値
   };
 
   enum Mode { kModeOff = 0, kModeParent = 1, kModeChild = 2 };
@@ -108,6 +112,8 @@ namespace c700link
     // 子の枠ごとのパラメータ（Program、Velocity など）は、つないだときに定期処理で読み、そのあとの変更はイベントで送る
     std::mutex mutex;
     C700Kernel* childKernel[kMaxChildren] = {};   // mutex
+    C700Kernel* parentKernel = nullptr;           // mutex。子の画面が、親と共有する設定の値を読む
+    std::atomic<int> totalRam{0};                 // 親の RAM の使用量（親の音色 + 子の波形 + エコー）。親の定期処理が書く
     std::atomic<int> instGen[kMaxChildren];      // 音色（波形とプログラムの設定）の世代。登録し直したときも進める
 
     // 状態の表示用
@@ -123,6 +129,62 @@ namespace c700link
         instGen[i].store(0);
     }
   };
+
+  // 子の枠ごとのパラメータか（Velocity、Bend Range、Vibrato、Multi Bank、各チャンネルのプログラムとモジュレーション）。
+  // それ以外のパラメータは、連携していると親の値を使う
+  inline bool IsSlotParam(int id)
+  {
+    switch (id)
+    {
+      case kParam_velocity:
+      case kParam_bendrange:
+      case kParam_vibrate:
+      case kParam_vibdepth2:
+      case kParam_bankAmulti:
+      case kParam_bankBmulti:
+      case kParam_bankCmulti:
+      case kParam_bankDmulti:
+      case kParam_program:
+      case kParam_vibdepth:
+        return true;
+      default:
+        return (id >= kParam_program_2 && id <= kParam_program_16) || (id >= kParam_vibdepth_2 && id <= kParam_vibdepth_16);
+    }
+  }
+
+  // 連携していると親の値を使うプロパティ（EQ、録音の設定、プレイヤーコード、実機の接続）
+  inline bool IsSharedProperty(int propId)
+  {
+    switch (propId)
+    {
+      case kAudioUnitCustomProperty_Band1:
+      case kAudioUnitCustomProperty_Band2:
+      case kAudioUnitCustomProperty_Band3:
+      case kAudioUnitCustomProperty_Band4:
+      case kAudioUnitCustomProperty_Band5:
+      case kAudioUnitCustomProperty_IsHwConnected:
+      case kAudioUnitCustomProperty_SongRecordPath:
+      case kAudioUnitCustomProperty_RecSaveAsSpc:
+      case kAudioUnitCustomProperty_RecSaveAsSmc:
+      case kAudioUnitCustomProperty_RecordStartBeatPos:
+      case kAudioUnitCustomProperty_RecordLoopStartBeatPos:
+      case kAudioUnitCustomProperty_RecordEndBeatPos:
+      case kAudioUnitCustomProperty_TimeBaseForSmc:
+      case kAudioUnitCustomProperty_GameTitle:
+      case kAudioUnitCustomProperty_SongTitle:
+      case kAudioUnitCustomProperty_NameOfDumper:
+      case kAudioUnitCustomProperty_ArtistOfSong:
+      case kAudioUnitCustomProperty_SongComments:
+      case kAudioUnitCustomProperty_RepeatNumForSpc:
+      case kAudioUnitCustomProperty_FadeMsTimeForSpc:
+      case kAudioUnitCustomProperty_SongPlayerCode:
+      case kAudioUnitCustomProperty_SongPlayerCodeVer:
+      case kAudioUnitCustomProperty_MaxNoteOnTotal:
+        return true;
+      default:
+        return false;
+    }
+  }
 
   // インスタンスごとの番号（1 から）
   int NewInstanceId();

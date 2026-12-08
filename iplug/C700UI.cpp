@@ -321,6 +321,10 @@ struct BuildContext
   std::function<void(bool)> showRecorder;       // 録音設定の画面を出す・閉じる
   std::function<void()> showHelp;               // ヘルプの画面を出す
 
+  // 複数インスタンスの連携で親と共有する部品。親につながっている子では無効にし、パラメータなら親の値を表示する
+  struct LinkShared { IControl* c; int paramIdx; double min, max; };
+  std::vector<LinkShared> linkShared;
+
   // 表の画像名の絵。コードで描く絵（C700Art.cpp）があればそれを、無ければ graphics/ の画像を使う
   C700Art LoadTitleBitmap(const char* title, int states)
   {
@@ -408,12 +412,35 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
 {
   IGraphics* g = ctx.g;
   C700UIHost* host = ctx.host;
-  auto attach = [g, group](IControl* c) { g->AttachControl(c, kNoTag, group ? group : ""); };
+  // 表の項目が親と共有するもの（連携）なら、作った部品を ctx.linkShared に入れる
+  int sharedParam = -1;
+  bool shared = false;
+  auto attach = [g, group, &ctx, &sharedParam, &shared](IControl* c) {
+    g->AttachControl(c, kNoTag, group ? group : "");
+    if (shared)
+      ctx.linkShared.push_back({ c, sharedParam,
+                                 sharedParam >= 0 ? C700Kernel::GetParameterMin(sharedParam) : 0.,
+                                 sharedParam >= 0 ? C700Kernel::GetParameterMax(sharedParam) : 1. });
+  };
 
   for (int i = 0; i < n; i++)
   {
     const ControlInstances& d = table[i];
     const IRECT r = RectXYWH(d.x, d.y, d.w, d.h).GetTranslated(ox, oy);
+
+    sharedParam = -1;
+    shared = false;
+    if (d.id >= 0 && d.id < kAudioUnitCustomProperty_Begin && d.id % 1000 < kNumberOfParameters)
+    {
+      shared = !c700link::IsSlotParam(d.id % 1000);
+      sharedParam = shared ? d.id % 1000 : -1;
+    }
+    else if (d.id >= kAudioUnitCustomProperty_Begin && d.id < kControlCommandsFirst)
+      shared = c700link::IsSharedProperty(((d.id - kAudioUnitCustomProperty_Begin) % 1000) + kAudioUnitCustomProperty_Begin);
+    else
+      shared = d.id == kControlButtonChooseRecordPath || d.id == kControlButtonSetRecordStart ||
+               d.id == kControlButtonSetRecordLoopStart || d.id == kControlButtonSetRecordEnd ||
+               d.id == kControlButtonLoadPlayerCode;
 
     if (d.kind_sig == 'appl' && d.kind == 'stxt')
     {
@@ -615,6 +642,50 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
   }
 }
 
+// 複数インスタンスの連携: 親につながっている子なら、親と共有する部品を無効にし、パラメータの部品には親の値を出す。
+// 何も描かず、描画の確認（IsDirty）のたびに状態を見る
+class C700LinkWatcher : public IControl
+{
+public:
+  C700LinkWatcher(C700UIHost* host, const std::vector<BuildContext::LinkShared>& items)
+  : IControl(IRECT()), mHost(host), mItems(items)
+  {
+    SetIgnoreMouse(true);
+  }
+
+  void Draw(IGraphics& g) override {}
+
+  bool IsDirty() override
+  {
+    const bool linked = mHost->GetPropertyValue(c700link::kProp_LinkedChild) > 0.5;
+    const bool changed = linked != mLinked;
+    mLinked = linked;
+    for (auto& item : mItems)
+    {
+      if (changed)
+        item.c->SetDisabled(linked);
+      // つながっている間は親の値を出す。外れたら自分の値に戻す
+      if (item.paramIdx >= 0 && (linked || changed) && item.max > item.min)
+      {
+        const double v = mHost->GetPropertyValue(c700link::kProp_DisplayParamBase + item.paramIdx);
+        double norm = (v - item.min) / (item.max - item.min);
+        norm = norm < 0. ? 0. : (norm > 1. ? 1. : norm);
+        if (changed || item.c->GetValue() != norm)
+        {
+          item.c->SetValue(norm);
+          item.c->SetDirty(false);
+        }
+      }
+    }
+    return false;
+  }
+
+private:
+  C700UIHost* mHost;
+  std::vector<BuildContext::LinkShared> mItems;
+  bool mLinked = false;
+};
+
 // 背景（AUBackground.png）。IBitmapControl なので、画面の倍率が変わると 2 倍の画像（AUBackground@2x.png）に読み直す。
 // 1 倍の画像は左上に「C700」のロゴが入っていて、拡大するとぼやけるので、右隣の無地の部分 (40, 0) で覆ってから
 // 文字として描き直す（Arial Black、字の高さ 9 ピクセル、影付き）。2 倍の画像にはロゴが無いので、覆っても模様が重なるだけ
@@ -767,6 +838,9 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
     }
     g->ForControlInGroup(kHelpGroup, [](IControl* c) { c->Hide(true); });
   }
+
+  // 連携で親と共有する部品の無効化と、親の値の表示
+  g->AttachControl(new C700LinkWatcher(host, ctx.linkShared));
 }
 
 #endif

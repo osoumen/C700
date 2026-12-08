@@ -95,10 +95,17 @@ private:
   int LinkLatencySamples() const;
   void PutLinkState(ChunkReader* chunk) const;
 
+  // 連携しているときの GUI のプロパティの読み書き。子は親と共有する設定を親から読み、書かない。
+  // 扱ったら true（C700PluginLink.cpp）
+  bool LinkGetPropertyValue(int propId, double& value);
+  bool LinkGetPropertyString(int propId, std::string& str);
+  bool LinkBlocksPropertySet(int propId);
+  // 子: 親につながっていれば、グループの mutex を持ったまま親のカーネルを返す。いなければ nullptr
+  C700Kernel* LockLinkParent(std::unique_lock<std::mutex>& lock);
+  int mLinkMaxNote[16] = {};   // 子: 自分のチャンネルの発音数の最大（表示用）
+
   // 子: 音色が変わったことを親に知らせる（グループの世代を進める）
   void MarkLinkDirty();
-  // 子の枠ごとのパラメータか（親の値を使う全体のパラメータではないもの）
-  static bool IsSlotParam(int paramIdx);
   // 親: 子の枠ごとのパラメータを、自分のドライバの子の枠に設定する
   void ApplySlotParam(int slot, int paramIdx, float value, int frame = 0);
   // 連携のイベント（MIDI か子のパラメータの変更）をカーネルに渡す

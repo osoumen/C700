@@ -87,7 +87,7 @@ void C700Plugin::OnParamChange(int paramIdx)
 
   // 連携の子なら、枠ごとのパラメータの変更を親に送る（ProcessLinkChild でイベントにする）。
   // オートメーションはオーディオスレッドから、GUI の操作はメインスレッドから来るので、値は atomic に置く
-  if (IsSlotParam(paramIdx))
+  if (c700link::IsSlotParam(paramIdx))
   {
     mLinkParamValue[paramIdx].store(static_cast<float>(GetParam(paramIdx)->Value()), std::memory_order_relaxed);
     mLinkParamDirty.fetch_or(uint64_t(1) << paramIdx, std::memory_order_release);
@@ -115,6 +115,9 @@ void C700Plugin::UpdateLatency()
 
 double C700Plugin::GetPropertyValue(int propId)
 {
+  double linked;
+  if (LinkGetPropertyValue(propId, linked))
+    return linked;
   switch (propId)
   {
     case c700link::kProp_Mode: return mLinkMode;
@@ -140,6 +143,8 @@ void C700Plugin::SetPropertyValue(int propId, double value)
     case c700link::kProp_Delay: mLinkDelayIndex = iv; ApplyLinkSettings(); return;
     default: break;
   }
+  if (LinkBlocksPropertySet(propId))
+    return;
   auto it = mPropertyParams.find(propId);
   if (it != mPropertyParams.end() && it->second.dataType == propertyDataTypeDouble)
     mKernel->SetPropertyDoubleValue(propId, value);
@@ -154,6 +159,9 @@ std::string C700Plugin::GetPropertyString(int propId)
     return LinkStatus();
   if (propId == c700link::kProp_Hint)
     return LinkHint();
+  std::string linked;
+  if (LinkGetPropertyString(propId, linked))
+    return linked;
   const char* str = static_cast<const char*>(mKernel->GetPropertyPtrValue(propId));
   return str ? std::string(str) : std::string();
 }
@@ -162,6 +170,8 @@ void C700Plugin::SetPropertyString(int propId, const char* str)
 {
   if (!str)
     str = "";
+  if (LinkBlocksPropertySet(propId))
+    return;
   mKernel->SetPropertyPtrValue(propId, str, static_cast<int>(strlen(str)) + 1);
   MarkLinkDirty();
 }

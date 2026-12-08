@@ -40,6 +40,12 @@ void C700Plugin::ReleaseLink()
   const int active = mLinkActive.exchange(0);
   if (Role(active) == kModeParent)
   {
+    {
+      Group& g = GetGroup(GroupOf(active));
+      std::lock_guard<std::mutex> lock(g.mutex);
+      if (g.parentKernel == mKernel)
+        g.parentKernel = nullptr;
+    }
     ReleaseParent(GroupOf(active), mInstanceId);
     RemoveAllLinkedSlots();
   }
@@ -66,7 +72,10 @@ void C700Plugin::ApplyLinkSettings()
     if (ClaimParent(mLinkGroup, mInstanceId))
     {
       active = kModeParent | (mLinkGroup << 4) | (kNoPort << 8);
-      GetGroup(mLinkGroup).delay.store(LinkDelaySamples());
+      Group& g = GetGroup(mLinkGroup);
+      g.delay.store(LinkDelaySamples());
+      std::lock_guard<std::mutex> lock(g.mutex);
+      g.parentKernel = mKernel;
     }
     else
       mLinkClaimFailed = true;
@@ -449,27 +458,6 @@ void C700Plugin::UpdateLinkedInstruments(int port, const InstParams* src)
         mLinkSrcnShortage++;
 }
 
-// 子の枠ごとのパラメータ。Velocity、Bend Range、Vibrato、Multi Bank、各チャンネルのプログラムとモジュレーション
-bool C700Plugin::IsSlotParam(int id)
-{
-  switch (id)
-  {
-    case kParam_velocity:
-    case kParam_bendrange:
-    case kParam_vibrate:
-    case kParam_vibdepth2:
-    case kParam_bankAmulti:
-    case kParam_bankBmulti:
-    case kParam_bankCmulti:
-    case kParam_bankDmulti:
-    case kParam_program:
-    case kParam_vibdepth:
-      return true;
-    default:
-      return (id >= kParam_program_2 && id <= kParam_program_16) || (id >= kParam_vibdepth_2 && id <= kParam_vibdepth_16);
-  }
-}
-
 // 親: 子の枠ごとのパラメータを設定する。C700Kernel::SetParameter の同じパラメータの処理の、枠ごと版
 void C700Plugin::ApplySlotParam(int slot, int id, float value, int frame)
 {
@@ -596,4 +584,121 @@ void C700Plugin::SyncLinkedChildren()
     if (first)
       UpdateLinkedParams(port, child);
   }
+
+  // RAM の使用量（自分の音色とエコー + 子の波形）
+  int ram = static_cast<int>(mKernel->GetPropertyValue(kAudioUnitCustomProperty_TotalRAM));
+  for (auto& s : mLinkedSlots)
+    if (s.active && s.insts)
+      for (int prog = 0; prog < 128; prog++)
+        if (s.srcn[prog] >= 0)
+          ram += s.insts->vp[prog].brrSize();
+  g.totalRam.store(ram);
+}
+
+// ---------------------------------------------------------------------------
+// 連携しているときの GUI のプロパティ（メインスレッド）
+
+C700Kernel* C700Plugin::LockLinkParent(std::unique_lock<std::mutex>& lock)
+{
+  const int active = mLinkActive.load();
+  if (Role(active) != kModeChild)
+    return nullptr;
+  Group& g = GetGroup(GroupOf(active));
+  lock = std::unique_lock<std::mutex>(g.mutex);
+  if (!g.parentKernel)
+    lock.unlock();
+  return g.parentKernel;
+}
+
+bool C700Plugin::LinkGetPropertyValue(int propId, double& value)
+{
+  const int active = mLinkActive.load();
+  // 親: 子がいれば、RAM の使用量は子の波形を含めたもの
+  if (Role(active) == kModeParent && propId == kAudioUnitCustomProperty_TotalRAM)
+  {
+    for (auto& s : mLinkedSlots)
+      if (s.active)
+      {
+        value = GetGroup(GroupOf(active)).totalRam.load();
+        return true;
+      }
+    return false;
+  }
+
+  std::unique_lock<std::mutex> lock;
+  C700Kernel* parent = LockLinkParent(lock);
+
+  if (propId == kProp_LinkedChild)
+  {
+    value = parent ? 1.0 : 0.0;
+    return true;
+  }
+  if (propId >= kProp_DisplayParamBase && propId < kProp_DisplayParamBase + kNumberOfParameters)
+  {
+    const int id = propId - kProp_DisplayParamBase;
+    value = (parent && !IsSlotParam(id)) ? parent->GetParameter(id) : GetParam(id)->Value();
+    return true;
+  }
+  if (!parent)
+    return false;
+
+  const int slot = PortOf(active) + 1;
+  if (IsSharedProperty(propId))
+  {
+    auto it = mPropertyParams.find(propId);
+    if (it != mPropertyParams.end() && it->second.dataType == propertyDataTypeDouble)
+      value = parent->GetPropertyDoubleValue(propId);
+    else
+      value = parent->GetPropertyValue(propId);
+    return true;
+  }
+  if (propId == kAudioUnitCustomProperty_TotalRAM)
+  {
+    value = GetGroup(GroupOf(active)).totalRam.load();
+    return true;
+  }
+  // 発音数の表示: 親のドライバでの、自分の枠のチャンネルの発音数
+  if (propId >= kAudioUnitCustomProperty_NoteOnTrack_1 && propId <= kAudioUnitCustomProperty_NoteOnTrack_16)
+  {
+    const int ch = propId - kAudioUnitCustomProperty_NoteOnTrack_1;
+    const int notes = parent->GetDriver()->GetNoteOnNotes(slot * 16 + ch);
+    if (notes > mLinkMaxNote[ch])
+      mLinkMaxNote[ch] = notes;
+    value = notes;
+    return true;
+  }
+  if (propId >= kAudioUnitCustomProperty_MaxNoteTrack_1 && propId <= kAudioUnitCustomProperty_MaxNoteTrack_16)
+  {
+    value = mLinkMaxNote[propId - kAudioUnitCustomProperty_MaxNoteTrack_1];
+    return true;
+  }
+  return false;
+}
+
+bool C700Plugin::LinkGetPropertyString(int propId, std::string& str)
+{
+  if (!IsSharedProperty(propId))
+    return false;
+  std::unique_lock<std::mutex> lock;
+  C700Kernel* parent = LockLinkParent(lock);
+  if (!parent)
+    return false;
+  const char* s = static_cast<const char*>(parent->GetPropertyPtrValue(propId));
+  str = s ? s : "";
+  return true;
+}
+
+bool C700Plugin::LinkBlocksPropertySet(int propId)
+{
+  std::unique_lock<std::mutex> lock;
+  C700Kernel* parent = LockLinkParent(lock);
+  if (!parent)
+    return false;
+  // 発音数の最大のリセット（表示をクリック）は自分の表示の値を消す
+  if (propId >= kAudioUnitCustomProperty_MaxNoteTrack_1 && propId <= kAudioUnitCustomProperty_MaxNoteTrack_16)
+  {
+    mLinkMaxNote[propId - kAudioUnitCustomProperty_MaxNoteTrack_1] = 0;
+    return true;
+  }
+  return IsSharedProperty(propId);
 }
