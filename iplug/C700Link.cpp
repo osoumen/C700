@@ -19,6 +19,12 @@ namespace c700link
 
   int NewInstanceId() { return gNextId.fetch_add(1); }
 
+  std::atomic<int>& HwReleaseGen()
+  {
+    static std::atomic<int> gen{0};
+    return gen;
+  }
+
   Group& GetGroup(int index) { return Groups()[ValidGroup(index) ? index : 0]; }
 
   bool ClaimParent(int group, int id)

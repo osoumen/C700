@@ -201,4 +201,8 @@ namespace c700link
   void ReleasePort(int group, int port, int id);
 
   int CountChildren(int group);
+
+  // 実機（USB）を離したインスタンスが増やす。連携しているインスタンスは、これが変わると実機を探し直す
+  // （USB の実機は先に開いたインスタンスだけが使え、ほかが離しても知らせが来ないため）
+  std::atomic<int>& HwReleaseGen();
 }

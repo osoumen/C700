@@ -79,6 +79,8 @@ public:
     void BeginFrameProcess(double frameTime);
     
     bool IsHwAvailable() { return mDsp.IsHwAvailable(); }
+    void SetHwEnabled(bool enable) { mDsp.SetHwEnabled(enable); }
+    void RetryHw() { mDsp.RetryHw(); }
     
     void setBrr(int v, unsigned char *brrdata, unsigned int loopPoint);
     

@@ -111,6 +111,10 @@ public:
                                        void (*setParam)(int paramID, float value, void *userData), void *userData );
 	void			BeginRestorePGData() { mInRestoreParameters = true; }
 	void			EndRestorePGData() { mInRestoreParameters = false; }
+    // 実機（メインスレッドから呼ぶ）。連携の子は親に譲るため使わないようにする
+	bool	IsHwAvailable() { return mDriver.GetDsp()->IsHwAvailable(); }
+	void	SetHwEnabled(bool enable) { mDriver.GetDsp()->SetHwEnabled(enable); }
+	void	RetryHw() { mDriver.GetDsp()->RetryHw(); }
     
 private:
 	int		GetTotalRAM();

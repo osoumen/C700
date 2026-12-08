@@ -71,6 +71,8 @@ int SpcControlDevice::Init()
 int SpcControlDevice::Close()
 {
     mUsbDev->removeDevice();
+    // Init() でまた探せるように、つながったときの通知も止める
+    mUsbDev->EndPortWait();
     return 0;
 }
 

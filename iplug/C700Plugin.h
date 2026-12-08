@@ -127,6 +127,10 @@ private:
     LinkedSlot() { for (auto& n : srcn) n = -1; }
   };
   void SyncLinkedChildren();
+  void UpdateLinkHw();
+  void ReleaseHw();
+  bool mLinkHwEnabled = true;                         // 実機を使うか。親のいる子は使わない
+  int mLinkHwGen = c700link::HwReleaseGen().load();
   void UpdateLinkedInstruments(int port, const InstParams* src);
   void UpdateLinkedParams(int port, C700Kernel* child);
   void RemoveLinkedSlot(int port);
@@ -162,6 +166,7 @@ private:
   int64_t mLinkExpectedPos = 0;           // 親で、次のブロックの先頭のはずの位置（ジャンプの検出用）
   bool mLinkWasRunning = false;
   bool mLinkWasParent = false;
+  bool mLinkForwarding = false;           // 子で、親に鳴らしてもらっている
   static void PropertyNotifyFunc(int propID, void* userData);
   static void ParameterSetFunc(int paramID, float value, void* userData);
   static void SetRealParamFunc(int paramID, float value, void* userData);

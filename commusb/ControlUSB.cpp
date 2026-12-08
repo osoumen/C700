@@ -27,6 +27,7 @@ ControlUSB::ControlUSB()
 , mNewDeviceRemovedIter(NULL)
 , mAsyncRunLoopSource(NULL)
 , mDev(NULL)
+, mIntf(NULL)
 , mUsbDevice(-1)
 , mWriteBufferPtr(0)
 {
@@ -51,10 +52,18 @@ ControlUSB::~ControlUSB()
 void	ControlUSB::removeDevice()
 {
 	if (mIsPlugged) {
+		mIsPlugged = false;
+		pthread_join(mReadThread, NULL);
+		releaseAsyncRunLoopSource();
+		// インターフェースも閉じないと、ほかのインスタンスが開けない
+		if (mIntf) {
+			(*mIntf)->USBInterfaceClose(mIntf);
+			(*mIntf)->Release(mIntf);
+			mIntf = NULL;
+		}
 		(*mDev)->USBDeviceClose(mDev);
 		(*mDev)->Release(mDev);
-		mIsPlugged = false;
-		releaseAsyncRunLoopSource();
+		mDev = NULL;
 	}
 }
 

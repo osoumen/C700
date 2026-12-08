@@ -595,6 +595,47 @@ void C700Plugin::SyncLinkedChildren()
   g.totalRam.store(ram);
 }
 
+// 実機の受け渡し（OnIdle から呼ぶ）。USB の実機は先に開いたインスタンスだけが使えるので、
+// 親のいる子は離し、親（と親のいない子）はほかが離したときに探し直す。連携していないインスタンスは今までどおり
+void C700Plugin::UpdateLinkHw()
+{
+  const int active = mLinkActive.load();
+  const int role = Role(active);
+  const bool want = !(role == kModeChild && GetGroup(GroupOf(active)).parent.load() != 0);
+  if (want != mLinkHwEnabled)
+  {
+    mLinkHwEnabled = want;
+    if (want)
+    {
+      mLinkHwGen = HwReleaseGen().load();
+      mKernel->SetHwEnabled(true);
+    }
+    else
+      ReleaseHw();
+  }
+  if (want && role != kModeOff)
+  {
+    const int gen = HwReleaseGen().load();
+    if (gen != mLinkHwGen)
+    {
+      mLinkHwGen = gen;
+      mKernel->RetryHw();
+    }
+  }
+}
+
+// 実機を離す。掴んでいたなら、ほかのインスタンスが探し直せるように知らせる
+void C700Plugin::ReleaseHw()
+{
+  const bool had = mKernel->IsHwAvailable();
+  mKernel->SetHwEnabled(false);
+  if (had)
+  {
+    HwReleaseGen().fetch_add(1);
+    mLinkHwGen = HwReleaseGen().load();
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 連携しているときの GUI のプロパティ（メインスレッド）
 

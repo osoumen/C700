@@ -53,6 +53,7 @@ C700Plugin::C700Plugin(const InstanceInfo& info)
 C700Plugin::~C700Plugin()
 {
   ReleaseLink();
+  ReleaseHw();
   delete mFileOps;
   delete mKernel;
 }
@@ -70,6 +71,8 @@ void C700Plugin::OnIdle()
     UpdateLatency();
   // 親なら子の音色と設定を写す。親をやめたら写したものを片付ける
   SyncLinkedChildren();
+  // 親のいる子は実機を親に譲る
+  UpdateLinkHw();
 }
 
 // 入力はサイドチェーン専用（config.h の PLUG_CHANNEL_IO）
@@ -276,22 +279,33 @@ void C700Plugin::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   {
     if (ProcessLinkChild(group, (link >> 8) & 0xff, nFrames))
     {
-      // 親が鳴らすので、自分は鳴らさない
       mLinkWasParent = false;
+      // 親が鳴らすので、自分は鳴らさない（DSP も動かさない）
+      if (mLinkForwarding)
+        return;
+      // 親に渡し始めたブロックだけは、自分で鳴らしていた音を止めるために動かす。
+      // 止めずに DSP を止めると、親がいなくなって自分で鳴らし直したときに古い音が続きから鳴る
+      mLinkForwarding = true;
+      for (int ch = 0; ch < 16; ch++)
+        DispatchToKernel(0xb0 | ch, 120, 0, 0);
+      mKernel->Render(nFrames, outputs);
       return;
     }
+    mLinkForwarding = false;
     // 親がいなければ自分で鳴らす。知らせているレイテンシ（親の遅延の分を含む）に合わせて遅らせる
     ProcessLinkDelayed(group, nFrames, c700link::GetGroup(group).delay.load(std::memory_order_relaxed), false);
     mLinkWasParent = true;
   }
   else if (role == c700link::kModeParent)
   {
+    mLinkForwarding = false;
     ProcessLinkDelayed(group, nFrames, mLinkDelay.load(std::memory_order_relaxed), true);
     mLinkWasParent = true;
   }
   else
   {
     // 連携していない、または親のいない子。親をやめたときに残っていたイベントもここで鳴らす
+    mLinkForwarding = false;
     if (mLinkWasParent)
     {
       for (int i = 0; i < mNumPending; i++)
