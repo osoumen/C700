@@ -6,6 +6,10 @@
 //   - パラメータ: IControl の paramIdx でつなぐ。ホストへの通知などは iPlug2 が行う
 //   - プロパティ: PropertyBound<部品> でつなぐ。描画のたびにカーネルの値を読み直し、操作されたら書き込む
 // どちらの場合も、部品の値（0〜1）と実際の値の変換には C700Range の範囲を使う（線形。iPlug2 のパラメータと同じ）。
+//
+// iPlug2 は素早い 2 回目のクリックを OnMouseDblClick に送り、既定の処理はパラメータを初期値に戻す。
+// ダブルクリックを使わない部品は mDblAsSingleClick を立て、2 回目も OnMouseDown で受ける
+// （数値の表示はダブルクリックで入力、ノブとスライダーはダブルクリックで初期値に戻すので立てない）。
 #pragma once
 
 #include "IControl.h"
@@ -325,6 +329,7 @@ public:
   : IControl(bounds, paramIdx), mShowDecimal(showDecimal)
   {
     mText = text;
+    mDblAsSingleClick = true;   // 素早い 2 回目のクリックもダブルクリックではなくクリックとして受ける
   }
 
   void Draw(IGraphics& g) override
@@ -380,6 +385,7 @@ public:
   : IControl(bounds), mHost(host), mPropId(propId)
   {
     mText = text;
+    mDblAsSingleClick = true;   // 素早い 2 回目のクリックもダブルクリックではなくクリックとして受ける
   }
 
   bool IsDirty() override
@@ -425,6 +431,7 @@ public:
   : IControl(bounds, paramIdx), mBitmap(bitmap), mLabel(label ? label : "")
   {
     mText = text;
+    mDblAsSingleClick = true;   // 素早い 2 回目のクリックもダブルクリックではなくクリックとして受ける
   }
 
   void Draw(IGraphics& g) override
@@ -452,7 +459,10 @@ class C700HorizontalSwitch : public IControl, public C700Range
 {
 public:
   C700HorizontalSwitch(const IRECT& bounds, int paramIdx, const C700Art& bitmap)
-  : IControl(bounds, paramIdx), mBitmap(bitmap) {}
+  : IControl(bounds, paramIdx), mBitmap(bitmap)
+  {
+    mDblAsSingleClick = true;   // 素早い 2 回目のクリックもダブルクリックではなくクリックとして受ける
+  }
 
   void Draw(IGraphics& g) override
   {
@@ -509,7 +519,10 @@ class C700RadioButton : public IControl
 {
 public:
   C700RadioButton(const IRECT& bounds, const C700Art& bitmap, C700UIHost* host, int propId, int myValue)
-  : IControl(bounds), mBitmap(bitmap), mHost(host), mPropId(propId), mMyValue(myValue) {}
+  : IControl(bounds), mBitmap(bitmap), mHost(host), mPropId(propId), mMyValue(myValue)
+  {
+    mDblAsSingleClick = true;   // 素早い 2 回目のクリックもダブルクリックではなくクリックとして受ける
+  }
 
   bool IsDirty() override
   {
@@ -544,7 +557,10 @@ class C700Rocker : public IControl
 {
 public:
   C700Rocker(const IRECT& bounds, const C700Art& bitmap, std::function<void(int)> onStep)
-  : IControl(bounds), mBitmap(bitmap), mOnStep(onStep) {}
+  : IControl(bounds), mBitmap(bitmap), mOnStep(onStep)
+  {
+    mDblAsSingleClick = true;   // 素早い 2 回目のクリックもダブルクリックではなくクリックとして受ける
+  }
 
   void Draw(IGraphics& g) override
   {
@@ -578,7 +594,10 @@ class C700KickButton : public IControl
 {
 public:
   C700KickButton(const IRECT& bounds, const C700Art& bitmap, std::function<void(IControl*)> onPush)
-  : IControl(bounds), mBitmap(bitmap), mOnPush(onPush) {}
+  : IControl(bounds), mBitmap(bitmap), mOnPush(onPush)
+  {
+    mDblAsSingleClick = true;   // 素早い 2 回目のクリックもダブルクリックではなくクリックとして受ける
+  }
 
   void Draw(IGraphics& g) override { mBitmap.Draw(g, mRECT, mPressed ? 1 : 0, &mBlend); }
 
@@ -614,6 +633,7 @@ public:
   : IControl(bounds), mLabel(label ? label : ""), mOnPush(onPush), mLabelGetter(labelGetter)
   {
     mText = text;
+    mDblAsSingleClick = true;   // 素早い 2 回目のクリックもダブルクリックではなくクリックとして受ける
   }
 
   bool IsDirty() override
@@ -707,7 +727,10 @@ class C700ClickArea : public IControl
 {
 public:
   C700ClickArea(const IRECT& bounds, std::function<void()> onClick = nullptr)
-  : IControl(bounds), mOnClick(onClick) {}
+  : IControl(bounds), mOnClick(onClick)
+  {
+    mDblAsSingleClick = true;   // 素早い 2 回目のクリックもダブルクリックではなくクリックとして受ける
+  }
 
   void Draw(IGraphics& g) override {}
   void OnMouseDown(float x, float y, const IMouseMod& mod) override
@@ -734,6 +757,7 @@ public:
     // 揃えていないと、プレイヤーコードが最初から読み込まれている（ずっと出さない）とき、
     // 見えないこの部品が録音設定の画面のクリックを受け取ってしまう（OK ボタンの行以外が反応しなくなる）
     SetIgnoreMouse(true);
+    mDblAsSingleClick = true;   // 素早い 2 回目のクリックもダブルクリックではなくクリックとして受ける
   }
 
   bool IsDirty() override
@@ -929,6 +953,7 @@ public:
   : IControl(bounds, paramIdx)
   {
     mText = text;
+    mDblAsSingleClick = true;   // 素早い 2 回目のクリックもダブルクリックではなくクリックとして受ける
     std::string s(items ? items : "");
     size_t start = 0;
     while (start <= s.size())
