@@ -665,7 +665,20 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
         {
           const float size = d.fontsize > 0 ? (float)d.fontsize : 10.f;
           IText text = Text(size, kValueTextColor, UseFont(g, ctx.fonts, d.fontname[0] ? d.fontname : "Monaco"), ToAlign(d.fontalign));
-          attach(Create<C700TextEdit>(b, r.GetVShifted(-2.f), text, d.futureuse == 1));
+          const bool dragEdit = b.isProperty && (b.access.propId == kAudioUnitCustomProperty_BaseKey ||
+                                                 b.access.propId == kAudioUnitCustomProperty_LowKey ||
+                                                 b.access.propId == kAudioUnitCustomProperty_HighKey ||
+                                                 b.access.propId == kAudioUnitCustomProperty_LoopPoint);
+          if (dragEdit)
+          {
+            // キーの範囲・基準キー・ループポイントは、ほかの数値の表示と同じく、ドラッグで変え、ダブルクリックで入力する
+            C700ParamDisplay* disp = Create<C700ParamDisplay>(b, r.GetVShifted(-2.f), text, 1.f, "");
+            if (b.access.propId == kAudioUnitCustomProperty_LoopPoint)
+              disp->SetDragStep(16., 1.f);   // 1 ブロック（16 サンプル）ずつ。サンプル数が多いので 1 ピクセルごとに動かす
+            attach(disp);
+          }
+          else
+            attach(Create<C700TextEdit>(b, r.GetVShifted(-2.f), text, d.futureuse == 1));
           break;
         }
         case 'cbtn':
@@ -800,16 +813,52 @@ private:
   bool mLinked = false;
 };
 
+// GUI の拡大率の選択肢（右クリックのメニュー）
+static const float kUIScales[] = { 0.75f, 1.f, 1.25f, 1.5f, 1.75f, 2.f };
+
 // 背景（AUBackground.png）。IBitmapControl なので、画面の倍率が変わると 2 倍の画像（AUBackground@2x.png）に読み直す。
 // 1 倍の画像は左上に「C700」のロゴが入っていて、拡大するとぼやけるので、右隣の無地の部分 (40, 0) で覆ってから
 // 文字として描き直す（Arial Black、字の高さ 9 ピクセル、影付き）。2 倍の画像にはロゴが無いので、覆っても模様が重なるだけ
+// 部品の無いところを右クリック（Mac では Control + クリックも）すると、GUI の拡大率のメニューを出す。
+// 選んだ拡大率は初期設定（全インスタンス共通）に保存し、次に GUI を開くときにも使う（C700Plugin の mMakeGraphicsFunc）
 class C700Background : public IBitmapControl
 {
 public:
-  C700Background(const IRECT& bounds, const IBitmap& bitmap, const std::string& logoFont, float logoScale)
-  : IBitmapControl(bounds, bitmap), mLogoFont(logoFont), mLogoScale(logoScale)
+  C700Background(const IRECT& bounds, const IBitmap& bitmap, const std::string& logoFont, float logoScale, C700UIHost* host)
+  : IBitmapControl(bounds, bitmap), mLogoFont(logoFont), mLogoScale(logoScale), mHost(host), mMenu("UI Scale")
   {
-    SetIgnoreMouse(true);
+    for (float s : kUIScales)
+    {
+      char str[16];
+      snprintf(str, sizeof(str), "%d%%", (int)std::lround(s * 100.f));
+      mMenu.AddItem(str);
+    }
+  }
+
+  void OnMouseDown(float x, float y, const IMouseMod& mod) override
+  {
+    if (!mod.R && !(mod.L && mod.C))
+      return;
+    const float current = GetUI()->GetDrawScale();
+    int checked = -1;
+    for (int i = 0; i < (int)(sizeof(kUIScales) / sizeof(kUIScales[0])); i++)
+      if (std::fabs(kUIScales[i] - current) < 0.01f)
+        checked = i;
+    mMenu.CheckItemAlone(checked);
+    GetUI()->CreatePopupMenu(*this, mMenu, x, y);
+  }
+
+  void OnPopupMenuSelection(IPopupMenu* pSelectedMenu, int valIdx) override
+  {
+    if (!pSelectedMenu)
+      return;
+    const int idx = pSelectedMenu->GetChosenItemIdx();
+    if (idx < 0 || idx >= (int)(sizeof(kUIScales) / sizeof(kUIScales[0])))
+      return;
+    const float scale = kUIScales[idx];
+    mHost->SetPropertyValue(kAudioUnitCustomProperty_UIScale, scale);
+    IGraphics* g = GetUI();
+    g->Resize(g->Width(), g->Height(), scale);
   }
 
   void Draw(IGraphics& g) override
@@ -822,6 +871,8 @@ public:
 private:
   std::string mLogoFont;
   float mLogoScale;
+  C700UIHost* mHost;
+  IPopupMenu mMenu;
 };
 
 void C700BuildUI(IGraphics* g, C700UIHost* host)
@@ -843,7 +894,7 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
     // フォント ID は文字列として持つ（UseFont が返すのは ctx.fonts の中を指すポインタで、GUI を作り終えると無効になる）
     const std::string logoFont = UseFont(g, ctx.fonts, "Arial Black");
     const float logoScale = gFontScale.count(logoFont) ? gFontScale[logoFont] : 1.f;
-    g->AttachControl(new C700Background(g->GetBounds(), background, logoFont, logoScale));
+    g->AttachControl(new C700Background(g->GetBounds(), background, logoFont, logoScale, host));
   }
 
   // 見張り役は部品より先に置く（C700OmniWatcher の説明を参照）。見張る部品は作り終えてから渡す

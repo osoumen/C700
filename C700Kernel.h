@@ -131,6 +131,8 @@ private:
 	int					mEditProg;		// 編集中のプログラムNo.
 	int					mEditChannel;	// 編集中のチャンネル
 	bool				mOmniMode = false;	// 全MIDIchを1chとして扱い、Multi BankはAだけを使う
+	float				mUIScale = 1.0f;	// GUIの拡大率（初期設定に保存する）
+	bool				mInRestoreGlobal = false;	// 初期設定の読み込み中
 	void				ApplyMultiModes();
 	int					EmptyProgramBank() const { return mOmniMode ? 1 : 0; }
 	void				ResetEmptyProgramBanks();

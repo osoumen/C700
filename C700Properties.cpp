@@ -1017,6 +1017,18 @@ PropertyDescription sPropertyDescription[] = {
         false,                                  // saveToGlobal
         "omnimode",                             // savekey
         0,                                      // defalutValue
+    },
+    {
+        // GUIの拡大率。曲には保存せず、初期設定（C700.settings）に保存する
+        kAudioUnitCustomProperty_UIScale,       // propId
+        sizeof(float),                          // outDataSize
+        false,                                  // outWritable
+        propertyDataTypeFloat32,                // dataType
+        false,                                  // readOnly
+        false,                                  // saveToProg
+        false,                                  // saveToSong
+        true,                                   // saveToGlobal
+        "",                                     // savekey
     }
 };
 

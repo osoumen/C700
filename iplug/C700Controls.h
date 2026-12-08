@@ -238,6 +238,9 @@ public:
   // ダブルクリックでの数値の入力を許すか（発音数や使用 RAM のような、読むだけの表示では許さない）
   void SetEditable(bool editable) { mEditable = editable; }
 
+  // ドラッグで動かす量。step ずつ、pixelsPerStep ピクセルごとに変える（ループポイントは 16 サンプル単位）
+  void SetDragStep(double step, float pixelsPerStep) { mDragStep = step; mPixelsPerStep = pixelsPerStep; }
+
   void Draw(IGraphics& g) override
   {
     char str[64];
@@ -262,7 +265,7 @@ public:
 
   void OnMouseDrag(float x, float y, float dX, float dY, const IMouseMod& mod) override
   {
-    const double real = (double)(int)(mStartValue - (y - mStartY) / 3.f);
+    const double real = (double)(int)(mStartValue / mDragStep - (y - mStartY) / mPixelsPerStep) * mDragStep;
     SetValue(ToNorm(real));
     SetDirty(true);
   }
@@ -307,6 +310,8 @@ private:
   std::string mUnit;
   std::function<IColor(double)> mColorFunc;
   bool mEditable = true;
+  double mDragStep = 1.;
+  float mPixelsPerStep = 3.f;
   float mStartY = 0;
   double mStartValue = 0;
 };

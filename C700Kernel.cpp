@@ -427,6 +427,9 @@ float C700Kernel::GetPropertyValue( int inID )
 		case kAudioUnitCustomProperty_OmniMode:
 			return mOmniMode ? 1.0f : 0.0f;
 			
+		case kAudioUnitCustomProperty_UIScale:
+			return mUIScale;
+			
 		case kAudioUnitCustomProperty_TotalRAM:
 			return GetTotalRAM();
 			
@@ -768,6 +771,19 @@ bool C700Kernel::SetPropertyValue( int inID, float value )
                     }
                     it++;
                 }
+			}
+			return true;
+		}
+			
+		case kAudioUnitCustomProperty_UIScale:
+		{
+			const float scale = value < 0.5f ? 0.5f : (value > 4.0f ? 4.0f : value);
+			if (scale != mUIScale) {
+				mUIScale = scale;
+				// 次に開くGUIや、ほかのインスタンスでも使えるように、すぐに書き出す（読み込み中は書かない）
+				if (!mInRestoreGlobal) {
+					storeGlobalProperties();
+				}
 			}
 			return true;
 		}
@@ -1561,6 +1577,7 @@ void C700Kernel::restoreGlobalProperties()
         // 読み込めなかった時は初期値の1バイトのはず
         return;
     }
+    mInRestoreGlobal = true;
     
     while ( settings.GetLeftSize() >= (int)sizeof( ChunkReader::MyChunkHead ) ) {
 		int		ckType;
@@ -1577,6 +1594,7 @@ void C700Kernel::restoreGlobalProperties()
             settings.AdvDataPos(ckSize);
         }
     }
+    mInRestoreGlobal = false;
     mGlobalSettingsHasChanged = false;
 }
 

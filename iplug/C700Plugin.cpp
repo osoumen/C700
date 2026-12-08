@@ -25,7 +25,9 @@ C700Plugin::C700Plugin(const InstanceInfo& info)
 
 #if IPLUG_EDITOR
   mMakeGraphicsFunc = [&]() {
-    return MakeGraphics(*this, PLUG_WIDTH, PLUG_HEIGHT, PLUG_FPS, GetScaleForScreen(PLUG_WIDTH, PLUG_HEIGHT));
+    // 拡大率は初期設定に保存したもの（背景の右クリックのメニューで選ぶ。C700UI.cpp の C700Background）
+    const float uiScale = mKernel ? mKernel->GetPropertyValue(kAudioUnitCustomProperty_UIScale) : 1.f;
+    return MakeGraphics(*this, PLUG_WIDTH, PLUG_HEIGHT, PLUG_FPS, GetScaleForScreen(PLUG_WIDTH, PLUG_HEIGHT) * uiScale);
   };
   mLayoutFunc = [&](iplug::igraphics::IGraphics* pGraphics) {
     if (pGraphics->NControls())
