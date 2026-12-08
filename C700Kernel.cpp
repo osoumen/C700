@@ -345,6 +345,10 @@ bool C700Kernel::SetParameter( int id, float value )
             mDriver.SetFastReleaseAsKeyOff(value==0 ? false:true);
             break;
             
+        case kParam_gain:
+            mDriver.SetGain(value);
+            break;
+            
 		default:
 			return false;
 	}

@@ -77,6 +77,7 @@ enum {
     kParam_alwaysDelayNote,
     kParam_voiceAllocMode,
     kParam_fastReleaseAsKeyOff,
+    kParam_gain,                // このインスタンスの音量 [dB]。各ボイスの音量に掛ける（連携の子でも効く）
     
     kNumberOfParameters
 };

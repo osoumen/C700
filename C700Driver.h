@@ -84,6 +84,7 @@ public:
     // global params
 	void		SetVoiceLimit( int value );
 	void		SetPBRange( float value, int slot = 0 );
+	void		SetGain( float db, int slot = 0 );   // インスタンス（枠）の音量 [dB]
 	void		SetEngineType( engine_type type );
     void        SetVoiceAllocMode( voicealloc_mode mode );
     void        SetFastReleaseAsKeyOff( bool value );
@@ -172,6 +173,7 @@ private:
     // [kNumDriverChannels] はチャンネルごと（枠 × 16 + MIDI ch）
 	bool                mDrumMode[kNumLinkSlots][NUM_BANKS];
 	velocity_mode       mVelocityMode[kNumLinkSlots];
+	int                 mGain[kNumLinkSlots];          // 枠ごとの音量。4096 が 0dB
     float               mVibFreq[kNumLinkSlots];    // Vib.Rate（ノートオンでボイスに設定する）
     float               mVibDepth[kNumLinkSlots];
     bool                mVibFreqSet[kNumLinkSlots];

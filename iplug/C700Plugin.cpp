@@ -20,7 +20,8 @@ C700Plugin::C700Plugin(const InstanceInfo& info)
                             C700Kernel::GetParameterDefault(i),
                             C700Kernel::GetParameterMin(i),
                             C700Kernel::GetParameterMax(i),
-                            0.000001);
+                            0.000001,
+                            i == kParam_gain ? "dB" : "");
   }
 
 #if IPLUG_EDITOR

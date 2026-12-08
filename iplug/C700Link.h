@@ -132,7 +132,7 @@ namespace c700link
     }
   };
 
-  // 子の枠ごとのパラメータか（Velocity、Bend Range、Vibrato、Multi Bank、各チャンネルのプログラムとモジュレーション）。
+  // 子の枠ごとのパラメータか（Velocity、Bend Range、Vibrato、Multi Bank、各チャンネルのプログラムとモジュレーション、Gain）。
   // それ以外のパラメータは、連携していると親の値を使う
   inline bool IsSlotParam(int id)
   {
@@ -148,6 +148,7 @@ namespace c700link
       case kParam_bankDmulti:
       case kParam_program:
       case kParam_vibdepth:
+      case kParam_gain:
         return true;
       default:
         return (id >= kParam_program_2 && id <= kParam_program_16) || (id >= kParam_vibdepth_2 && id <= kParam_vibdepth_16);

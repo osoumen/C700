@@ -513,6 +513,7 @@ void C700Plugin::ApplySlotParam(int slot, int id, float value, int frame)
       }
       break;
     case kParam_bendrange: drv->SetPBRange(value, slot); break;
+    case kParam_gain: drv->SetGain(value, slot); break;
     case kParam_vibrate: drv->SetVibFreq(ch0, value); break;
     case kParam_vibdepth2: drv->SetVibDepth(ch0, value); break;
     case kParam_bankAmulti: drv->SetMultiMode(0, value != 0, slot); break;

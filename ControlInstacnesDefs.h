@@ -3128,6 +3128,57 @@ ControlInstances	sCntl[] = {
 		0	//future use
 	},
     {
+		'appl',	//sig
+		'stxt',	//kind
+		"Gain",	//title
+		0,	//Value
+		0,	//Minimum
+		0,	//Maximum
+		'text',	//sig
+		-1,	//id
+		0,	//command
+		481, 304, 44, 11,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kCenterText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+	{
+		'airy',	//sig
+		'knob',	//kind
+		"knob",	//title
+		0,	//Value
+		-48,	//Minimum
+		6,	//Maximum
+		'AUid',	//sig
+		kParam_gain,	//id
+		0,	//command
+		487, 317, 32, 32,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kCenterText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+	{
+		'airy',	//sig
+		'dtxt',	//kind
+		"Monaco 10 180 248 255 0 2 1 dB",	//title
+		0,	//Value
+		-48,	//Minimum
+		6,	//Maximum
+		'AUid',	//sig
+		1000 + kParam_gain,	//id
+		0,	//command
+		483, 352, 40, 12,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kCenterText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
 		'airy',	//sig
 		'cbtn',	//kind
 		"Multi Sample",	//title

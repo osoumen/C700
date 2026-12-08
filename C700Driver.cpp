@@ -64,6 +64,7 @@ C700Driver::C700Driver()
     
     for ( int slot=0; slot<kNumLinkSlots; slot++ ) {
         mVelocityMode[slot] = kVelocityMode_Square;
+        mGain[slot] = 4096;
         mVibFreq[slot] = 0;
         mVibDepth[slot] = 0;
         mVibFreqSet[slot] = false;
@@ -252,6 +253,15 @@ void C700Driver::SetPBRange( float value, int slot )
     for (int i=0; i<kChannelsPerSlot; i++) {
         mChStat[slot * kChannelsPerSlot + i].pbRange = (int)value;
     }
+}
+
+//-----------------------------------------------------------------------------
+void C700Driver::SetGain( float db, int slot )
+{
+    if (slot < 0 || slot >= kNumLinkSlots) {
+        return;
+    }
+    mGain[slot] = (db == 0) ? 4096 : (int)lround(4096.0 * pow(10.0, db / 20.0));
 }
 
 //-----------------------------------------------------------------------------
@@ -1126,6 +1136,15 @@ void C700Driver::doPostMidiEvents()
         // エクスプレッションの反映
         volL = ( volL * VOLUME_CURB[ mVoiceStat[v].expression ] ) / 0x7ff;
         volR = ( volR * VOLUME_CURB[ mVoiceStat[v].expression ] ) / 0x7ff;
+        
+        // インスタンス（連携の枠）の音量の反映。0dB なら今までと同じ値のまま
+        const int gain = mGain[LinkSlotOfChannel(GetVoiceMidiCh(v))];
+        if (gain != 4096) {
+            volL = ( volL * gain ) / 4096;
+            volR = ( volR * gain ) / 4096;
+            volL = volL > 127 ? 127 : (volL < -128 ? -128 : volL);
+            volR = volR > 127 ? 127 : (volR < -128 ? -128 : volR);
+        }
         
         mDSP.SetVol_L(v, volL);
         mDSP.SetVol_R(v, volR);

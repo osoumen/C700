@@ -62,6 +62,7 @@ param.55 = 0    ; Bank D Multi
 param.56 = 1    ; alwaysDelayNote
 param.57 = 0    ; voiceAllocMode
 param.58 = 1    ; fastReleaseAsKeyOff
+param.59 = 0    ; Gain
 song.editchan = 0
 song.editprog = 12
 song.eqband1 = 1
