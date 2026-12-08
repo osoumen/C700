@@ -129,7 +129,10 @@ enum
     kControlButtonSetRecordLoopStart,
     kControlButtonSetRecordEnd,
     kControlButtonLoadPlayerCode,
-    kControlButtonRecordSettingExit
+    kControlButtonRecordSettingExit,
+
+    kControlButtonLink,             // 複数インスタンスの連携の On/Off
+    kControlButtonLinkSettings      // 連携の役割の表示。押すと連携の設定を出す
 };
 
 enum InstChangeFlag {

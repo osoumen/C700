@@ -600,14 +600,29 @@ private:
 
 // ---------------------------------------------------------------------------
 // 文字の押しボタン（CTextKickButton）: 角の丸い黒枠に文字。押している間は黒く塗りつぶして白い文字にする。
-// 離したときに onPush を呼ぶ
+// 離したときに onPush を呼ぶ。labelGetter を渡すと、文字をその返す文字列にする（描画のたびに読み直す）
 class C700TextButton : public IControl
 {
 public:
-  C700TextButton(const IRECT& bounds, const char* label, const IText& text, std::function<void(IControl*)> onPush)
-  : IControl(bounds), mLabel(label ? label : ""), mOnPush(onPush)
+  C700TextButton(const IRECT& bounds, const char* label, const IText& text, std::function<void(IControl*)> onPush,
+                 std::function<std::string()> labelGetter = nullptr)
+  : IControl(bounds), mLabel(label ? label : ""), mOnPush(onPush), mLabelGetter(labelGetter)
   {
     mText = text;
+  }
+
+  bool IsDirty() override
+  {
+    if (mLabelGetter)
+    {
+      std::string s = mLabelGetter();
+      if (s != mLabel)
+      {
+        mLabel = std::move(s);
+        SetDirty(false);
+      }
+    }
+    return IControl::IsDirty();
   }
 
   void Draw(IGraphics& g) override
@@ -645,6 +660,7 @@ public:
 private:
   std::string mLabel;
   std::function<void(IControl*)> mOnPush;
+  std::function<std::string()> mLabelGetter;
   bool mPressed = false;
 };
 

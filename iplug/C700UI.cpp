@@ -320,6 +320,7 @@ struct BuildContext
   std::shared_ptr<IControl*> preemphasisRef;    // Preemphasis のチェックボックス
   std::function<void(bool)> showRecorder;       // 録音設定の画面を出す・閉じる
   std::function<void()> showHelp;               // ヘルプの画面を出す
+  std::function<void(bool)> showLink;           // 連携の設定の画面を出す・閉じる
 
   // 複数インスタンスの連携で親と共有する部品。親につながっている子では無効にし、パラメータなら親の値を表示する
   struct LinkShared { IControl* c; int paramIdx; double min, max; };
@@ -370,6 +371,11 @@ namespace
       {
         auto show = ctx.showRecorder;
         return [show](IControl*) { show(false); };
+      }
+      case kControlButtonLinkSettings:
+      {
+        auto show = ctx.showLink;
+        return [show](IControl*) { show(true); };
       }
       case kControlButtonChooseRecordPath:
         return [host](IControl* c) {
@@ -468,8 +474,11 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
 
     if (d.kind_sig == 'VeMa' && d.kind == 'push')
     {
-      // 文字の押しボタン
-      attach(new C700TextButton(r, d.title, LabelText(ctx, d, COLOR_BLACK), MakeTextCommand(ctx, d.id)));
+      // 文字の押しボタン。連携の設定のボタンは、文字を今の役割（Off、Parent、Child など）にする
+      std::function<std::string()> labelGetter;
+      if (d.id == kControlButtonLinkSettings)
+        labelGetter = [host]() { return host->GetPropertyString(c700link::kProp_RoleText); };
+      attach(new C700TextButton(r, d.title, LabelText(ctx, d, COLOR_BLACK), MakeTextCommand(ctx, d.id), labelGetter));
       continue;
     }
 
@@ -506,6 +515,21 @@ static void AddTableControls(BuildContext& ctx, const ControlInstances* table, i
           host->SetPropertyValue(kAudioUnitCustomProperty_EditingProgram,
                                  host->GetPropertyValue(kAudioUnitCustomProperty_EditingProgram) + step);
         }));
+      }
+      else if (d.id == kControlButtonCopy)
+      {
+        // XMSNES 用の文字列のコピー。旧 GUI でも文字列を作る処理が無効で何もしないボタンなので作らない
+        // （Set Recorder... のボタンの下に隠れていた）
+      }
+      else if (d.id == kControlButtonLink && d.kind == 'cbtn' && ctx.checkBox.IsValid())
+      {
+        // 複数インスタンスの連携の On/Off。On にすると、グループに親がいなければ親、いれば子になる
+        Binding b;
+        b.isProperty = true;
+        b.access.host = host;
+        b.access.propId = c700link::kProp_On;
+        IText text = Text(9.f, COLOR_BLACK, kLabelFontID, EAlign::Near);
+        attach(Create<C700LabelOnOffButton>(b, r, ctx.checkBox, d.title, text));
       }
       else if (d.kind == 'push' && d.kind_sig == 'airy')
       {
@@ -750,6 +774,8 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
   static const char* kHelpGroup = "help";
   ctx.showRecorder = [g](bool show) { g->ForControlInGroup(kRecorderGroup, [show](IControl* c) { c->Hide(!show); }); };
   ctx.showHelp = [g]() { g->ForControlInGroup(kHelpGroup, [](IControl* c) { c->Hide(false); }); };
+  static const char* kLinkGroup = "link";
+  ctx.showLink = [g](bool show) { g->ForControlInGroup(kLinkGroup, [show](IControl* c) { c->Hide(!show); }); };
 
   // メインの画面
   AddTableControls(ctx, sCntl, sizeof(sCntl) / sizeof(sCntl[0]), 0, 0, nullptr);
@@ -777,19 +803,12 @@ void C700BuildUI(IGraphics* g, C700UIHost* host)
     ctx.showRecorder(false);
   }
 
-  // 複数インスタンスの連携の設定（C700Link.h）。録音設定の画面の左下の「Link...」ボタンから出す
+  // 複数インスタンスの連携の設定（C700Link.h）。メインの画面の Link の横の、役割を表示しているボタンから出す
   {
-    static const char* kLinkGroup = "link";
-    auto showLink = [g](bool show) { g->ForControlInGroup(kLinkGroup, [show](IControl* c) { c->Hide(!show); }); };
+    auto showLink = ctx.showLink;
     const IText label = Text(9.f, COLOR_BLACK, kLabelFontID, EAlign::Near);
     const IText button = Text(9.f, COLOR_BLACK, kLabelFontID, EAlign::Center);
     const IText value = Text(9.f, kValueTextColor, kLabelFontID, EAlign::Center);
-
-    // 録音設定の画面（(50, 50) に出す）の左下、OK ボタンと同じ行
-    // 録音設定の画面は上で隠し終えているので、このボタンも隠しておく（録音設定の画面を出すと一緒に出る）
-    IControl* linkButton = new C700TextButton(RectXYWH(60.f, 326.f, 48.f, 14.f), "Link...", button, [showLink](IControl*) { showLink(true); });
-    g->AttachControl(linkButton, kNoTag, kRecorderGroup);
-    linkButton->Hide(true);
 
     const IRECT view(88.f, 110.f, 448.f, 266.f);
     g->AttachControl(new C700ClickArea(g->GetBounds()), kNoTag, kLinkGroup);

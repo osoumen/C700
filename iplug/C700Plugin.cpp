@@ -127,6 +127,7 @@ double C700Plugin::GetPropertyValue(int propId)
     case c700link::kProp_Group: return mLinkGroup;
     case c700link::kProp_Channel: return mLinkChannel;
     case c700link::kProp_Delay: return mLinkDelayIndex;
+    case c700link::kProp_On: return mLinkMode != c700link::kModeOff ? 1. : 0.;
     default: break;
   }
   auto it = mPropertyParams.find(propId);
@@ -144,6 +145,7 @@ void C700Plugin::SetPropertyValue(int propId, double value)
     case c700link::kProp_Group: mLinkGroup = iv; ApplyLinkSettings(); return;
     case c700link::kProp_Channel: mLinkChannel = iv; ApplyLinkSettings(); return;
     case c700link::kProp_Delay: mLinkDelayIndex = iv; ApplyLinkSettings(); return;
+    case c700link::kProp_On: SetLinkOn(iv != 0); return;
     default: break;
   }
   if (LinkBlocksPropertySet(propId))
@@ -162,6 +164,8 @@ std::string C700Plugin::GetPropertyString(int propId)
     return LinkStatus();
   if (propId == c700link::kProp_Hint)
     return LinkHint();
+  if (propId == c700link::kProp_RoleText)
+    return LinkRoleText();
   std::string linked;
   if (LinkGetPropertyString(propId, linked))
     return linked;

@@ -78,9 +78,12 @@ void C700Plugin::ApplyLinkSettings()
       g.parentKernel = mKernel;
     }
     else
-      mLinkClaimFailed = true;
+    {
+      // グループに親が既にいれば子になる（親のトラックを複製したときなど）。保存する役割も子にする
+      mLinkMode = kModeChild;
+    }
   }
-  else if (mLinkMode == kModeChild)
+  if (mLinkMode == kModeChild)
   {
     mLinkPort = ClaimPort(mLinkGroup, mInstanceId);
     if (mLinkPort >= 0)
@@ -104,37 +107,20 @@ std::string C700Plugin::LinkStatus() const
   {
     case kModeParent:
     {
-      if (mLinkClaimFailed)
-      {
-        snprintf(buf, sizeof(buf), "Group %d already has a parent. Playing standalone.", group);
-        break;
-      }
-      const Group& g = GetGroup(mLinkGroup);
-      const int slack = g.minSlack.load();
-      char slackStr[32] = "-";
-      if (slack != INT_MAX)
-        snprintf(slackStr, sizeof(slackStr), "%d", slack);
-      snprintf(buf, sizeof(buf), "Parent of group %d: children %d, late %d, dropped %d, min slack %s, SC %s",
-               group, CountChildren(mLinkGroup), g.lateEvents.load(), g.droppedEvents.load(), slackStr,
-               IsChannelConnected(ERoute::kInput, 0) ? "on" : "off");
+      const int children = CountChildren(mLinkGroup);
+      snprintf(buf, sizeof(buf), "Parent of group %d: %d %s", group, children, children == 1 ? "child" : "children");
       if (mLinkSrcnShortage > 0)
         snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), ", %d samples not loaded", mLinkSrcnShortage);
       break;
     }
     case kModeChild:
-    {
       if (mLinkClaimFailed)
-      {
         snprintf(buf, sizeof(buf), "Group %d has no free slot. Playing standalone.", group);
-        break;
-      }
-      const Group& g = GetGroup(mLinkGroup);
-      if (g.parent.load() == 0)
+      else if (GetGroup(mLinkGroup).parent.load() == 0)
         snprintf(buf, sizeof(buf), "Waiting for the parent of group %d. Playing standalone.", group);
       else
-        snprintf(buf, sizeof(buf), "Linked to the parent of group %d (dropped %d)", group, g.droppedEvents.load());
+        snprintf(buf, sizeof(buf), "Child of group %d", group);
       break;
-    }
     default:
       snprintf(buf, sizeof(buf), "Not linked");
       break;
@@ -142,12 +128,56 @@ std::string C700Plugin::LinkStatus() const
   return buf;
 }
 
-// 状態の 2 行目。遅れて届いたイベントがあれば、子の出力を親のサイドチェーンにつなぐよう案内する
+// 状態の 2 行目。次にすることの案内
 std::string C700Plugin::LinkHint() const
 {
-  if (mLinkMode == kModeParent && !mLinkClaimFailed && GetGroup(mLinkGroup).lateEvents.load() > 0)
-    return "Some events were late. Route the children's outputs to this sidechain.";
+  if (mLinkMode == kModeParent)
+  {
+    const Group& g = GetGroup(mLinkGroup);
+    if (g.lateEvents.load() > 0)
+      return "Some events were late. Route the children's outputs to this sidechain.";
+    if (CountChildren(mLinkGroup) == 0)
+      return "Turn on Link in other C700s to add them as children.";
+  }
+  else if (mLinkMode == kModeChild && !mLinkClaimFailed && GetGroup(mLinkGroup).parent.load() != 0)
+    return "Route this track's output to the parent's sidechain input.";
   return std::string();
+}
+
+// メインの画面の Link の横に出す役割
+std::string C700Plugin::LinkRoleText() const
+{
+  std::string s;
+  switch (mLinkMode)
+  {
+    case kModeParent: s = "Parent"; break;
+    case kModeChild:
+      if (mLinkClaimFailed)
+        s = "Full";
+      else if (GetGroup(mLinkGroup).parent.load() == 0)
+        s = "Waiting";
+      else
+        s = "Child";
+      break;
+    default:
+      return "Off";
+  }
+  if (mLinkGroup > 0)
+    s += " " + std::to_string(mLinkGroup + 1);
+  return s;
+}
+
+// Link を On にしたとき、グループに親がいなければ親、いれば子になる。
+// 決めた役割は保存するので、ソングを開き直しても読み込まれる順番で入れ替わらない
+void C700Plugin::SetLinkOn(bool on)
+{
+  if (!on)
+    mLinkMode = kModeOff;
+  else if (mLinkMode == kModeOff)
+    mLinkMode = GetGroup(mLinkGroup).parent.load() == 0 ? kModeParent : kModeChild;
+  else
+    return;
+  ApplyLinkSettings();
 }
 
 // ---------------------------------------------------------------------------

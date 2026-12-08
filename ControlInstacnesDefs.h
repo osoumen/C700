@@ -3069,7 +3069,7 @@ ControlInstances	sCntl[] = {
 		0,	//sig
 		kControlButtonOpenRecordingSettings,	//id
 		0,	//command
-		180, 382, 160, 14,	//x,y,w,h
+		158, 382, 96, 14,	//x,y,w,h
 		"Arial Black",	//fontname
 		9,	//fontsize
 		kCenterText,	//fontalign
@@ -3106,6 +3106,40 @@ ControlInstances	sCntl[] = {
 		381, 19, 32, 11,	//x,y,w,h
 		"Arial Bold",	//fontname
 		13,	//fontsize
+		kCenterText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'airy',	//sig
+		'cbtn',	//kind
+		"Link",	//title
+		0,	//Value
+		0,	//Minimum
+		1,	//Maximum
+		'user',	//sig
+		kControlButtonLink,	//id
+		0,	//command
+		262, 383, 32, 12,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kLeftText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'VeMa',	//sig
+		'push',	//kind
+		"Off",	//title
+		0,	//Value
+		0,	//Minimum
+		1,	//Maximum
+		0,	//sig
+		kControlButtonLinkSettings,	//id
+		0,	//command
+		296, 382, 56, 14,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
 		kCenterText,	//fontalign
 		0,	//style
 		0	//future use

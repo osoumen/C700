@@ -89,6 +89,8 @@ private:
   int LinkDelaySamples() const;
   std::string LinkStatus() const;
   std::string LinkHint() const;
+  std::string LinkRoleText() const;
+  void SetLinkOn(bool on);                // 親がいなければ親、いれば子になる
   bool ProcessLinkChild(int group, int port, int nFrames);   // 親がいれば送って true
   // 自分（と drainChildren なら子）のイベントを、delay だけ遅れた位置でカーネルに渡す
   void ProcessLinkDelayed(int group, int nFrames, int64_t delay, bool drainChildren);
@@ -148,7 +150,7 @@ private:
   int mLinkGroup = 0;
   int mLinkChannel = 0;
   int mLinkDelayIndex = c700link::kDefaultDelayIndex;
-  bool mLinkClaimFailed = false;          // 親になろうとしたが、そのグループには既に親がいた
+  bool mLinkClaimFailed = false;          // 子になろうとしたが、そのグループに空きが無かった
   int mLinkPort = -1;                     // 子のとき、使っているキュー
   // オーディオスレッドが読む設定: 役割 | グループ << 4 | キュー << 8 | チャンネル << 16。0 なら連携しない
   std::atomic<int> mLinkActive{0};
