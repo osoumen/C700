@@ -17,17 +17,17 @@ git -C (Join-Path $here "deps/vst3sdk") submodule update --init pluginterfaces b
 if ($LASTEXITCODE -ne 0) { throw "vst3sdk submodule update failed" }
 
 # iPlug2 へのパッチを当てる。当て済みなら何もしない
-$iplug2 = Join-Path $here "deps/iPlug2"
-Get-ChildItem (Join-Path $here "patches") -Filter "iPlug2-*.patch" | ForEach-Object {
-    git -C $iplug2 apply --reverse --check $_.FullName 2>$null
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "already applied: $($_.Name)"
-    } else {
-        git -C $iplug2 apply $_.FullName
-        if ($LASTEXITCODE -ne 0) { throw "failed to apply $($_.Name)" }
-        Write-Host "applied: $($_.Name)"
-    }
-}
+# $iplug2 = Join-Path $here "deps/iPlug2"
+# Get-ChildItem (Join-Path $here "patches") -Filter "iPlug2-*.patch" | ForEach-Object {
+#     git -C $iplug2 apply --reverse --check $_.FullName 2>$null
+#     if ($LASTEXITCODE -eq 0) {
+#         Write-Host "already applied: $($_.Name)"
+#     } else {
+#         git -C $iplug2 apply $_.FullName
+#         if ($LASTEXITCODE -ne 0) { throw "failed to apply $($_.Name)" }
+#         Write-Host "applied: $($_.Name)"
+#     }
+# }
 
 # VST3_SDK と VST2_SDK のフォルダは iPlug2 にあり（README だけが入っている）、その中に SDK の各フォルダへのジャンクションを作る
 function New-SdkLink($link, $target) {
