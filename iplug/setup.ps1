@@ -17,7 +17,7 @@ git -C (Join-Path $here "deps/vst3sdk") submodule update --init pluginterfaces b
 if ($LASTEXITCODE -ne 0) { throw "vst3sdk submodule update failed" }
 
 # iPlug2 へのパッチを当てる。当て済みなら何もしない
-# $iplug2 = Join-Path $here "deps/iPlug2"
+$iplug2 = Join-Path $here "deps/iPlug2"
 # Get-ChildItem (Join-Path $here "patches") -Filter "iPlug2-*.patch" | ForEach-Object {
 #     git -C $iplug2 apply --reverse --check $_.FullName 2>$null
 #     if ($LASTEXITCODE -eq 0) {

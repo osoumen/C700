@@ -1,9 +1,6 @@
 [submodule "iplug/deps/iPlug2"]
 	path = iplug/deps/iPlug2
 	url=https://github.com/osoumen/iPlug2.git
-	# iplug/setup.sh がパッチ（iplug/patches）を当て、Dependencies/IPlug に SDK へのリンクを作るので、
-	# サブモジュールの作業ツリーの変更は無視する（記録するのはコミットだけ）
-	ignore = dirty
 [submodule "iplug/deps/vst3sdk"]
 	path = iplug/deps/vst3sdk
 	url = https://github.com/steinbergmedia/vst3sdk.git
