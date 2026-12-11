@@ -5,6 +5,14 @@ project(C700 VERSION 1.0.0)
 set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/iPlug2" CACHE PATH "iPlug2 root directory")
 set(C700_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
+# VST2 SDK（vstsdk2.4）がなければ VST2 は無視して、AU と VST3 だけをビルドする
+if(EXISTS "${C700_ROOT}/vstsdk2.4/pluginterfaces/vst2.x/aeffectx.h")
+  set(C700_FORMATS AU VST2 VST3)
+else()
+  message(STATUS "vstsdk2.4 not found: building AU and VST3 only (VST2 skipped)")
+  set(C700_FORMATS AU VST3)
+endif()
+
 # iPlug2 は既定でビルドのたびに ~/Library/Audio/Plug-Ins へコピーし、インストール済みの C700 を上書きしてしまう。
 # 試作の間は無効にしておく（DAW で試すときだけ -DIPLUG_DEPLOY_PLUGINS=ON を付ける）
 set(IPLUG_DEPLOY_PLUGINS OFF CACHE BOOL "Deploy built plugins to system directories")
@@ -95,7 +103,7 @@ iplug_add_plugin(${PROJECT_NAME}
   SOURCES ${C700_PLUGIN_SOURCES} ${C700_ENGINE_SOURCES}
   RESOURCES ${C700_GUI_IMAGES}
   RC_INCLUDE_DIRS ${C700_ROOT}/graphics
-  FORMATS AU VST2 VST3
+  FORMATS ${C700_FORMATS}
   DEFINES SAMPLE_TYPE_FLOAT VST3_NUM_MIDI_IN_CHANS=16 VST3_NUM_CC_CHANS=16
 )
 

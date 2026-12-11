@@ -27,8 +27,14 @@ DEPS="$HERE/deps/iPlug2/Dependencies/IPlug"
 for d in base pluginterfaces public.sdk; do
     ln -sfn "../../../../vst3sdk/$d" "$DEPS/VST3_SDK/$d"
 done
-for d in pluginterfaces public.sdk; do
-    ln -sfn "../../../../../../vstsdk2.4/$d" "$DEPS/VST2_SDK/$d"
-done
-ls "$DEPS/VST3_SDK/pluginterfaces/vst/ivstaudioprocessor.h" "$DEPS/VST2_SDK/pluginterfaces/vst2.x/aeffectx.h" > /dev/null
+# vstsdk2.4 がなければ VST2 は飛ばす（AU と VST3 だけビルドする）
+if [ -d "$ROOT/vstsdk2.4/pluginterfaces/vst2.x" ]; then
+    for d in pluginterfaces public.sdk; do
+        ln -sfn "../../../../../../vstsdk2.4/$d" "$DEPS/VST2_SDK/$d"
+    done
+    ls "$DEPS/VST2_SDK/pluginterfaces/vst2.x/aeffectx.h" > /dev/null
+else
+    echo "vstsdk2.4 not found: skipping VST2 (AU and VST3 only)"
+fi
+ls "$DEPS/VST3_SDK/pluginterfaces/vst/ivstaudioprocessor.h" > /dev/null
 echo "ready"

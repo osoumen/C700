@@ -1,4 +1,4 @@
-﻿# iPlug2 版のビルドの準備（Windows 用。setup.sh と同じことをする）:
+﻿ # iPlug2 版のビルドの準備（Windows 用。setup.sh と同じことをする）:
 #   - サブモジュール（iPlug2、VST3 SDK）を取得する
 #   - iPlug2 にパッチ（patches/iPlug2-*.patch）を当てる
 #   - iPlug2 が SDK を探す場所（deps/iPlug2/Dependencies/IPlug）に、SDK へのリンクを作る
@@ -42,10 +42,16 @@ $deps = Join-Path $iplug2 "Dependencies/IPlug"
 foreach ($d in @("base", "pluginterfaces", "public.sdk")) {
     New-SdkLink (Join-Path $deps "VST3_SDK/$d") (Join-Path $here "deps/vst3sdk/$d")
 }
-foreach ($d in @("pluginterfaces", "public.sdk")) {
-    New-SdkLink (Join-Path $deps "VST2_SDK/$d") (Join-Path $root "vstsdk2.4/$d")
+# vstsdk2.4 がなければ VST2 は飛ばす（AU と VST3 だけビルドする）
+$hasVst2 = Test-Path (Join-Path $root "vstsdk2.4/pluginterfaces/vst2.x")
+if ($hasVst2) {
+    foreach ($d in @("pluginterfaces", "public.sdk")) {
+        New-SdkLink (Join-Path $deps "VST2_SDK/$d") (Join-Path $root "vstsdk2.4/$d")
+    }
+} else {
+    Write-Host "vstsdk2.4 not found: skipping VST2 (AU and VST3 only)"
 }
 
 if (-not (Test-Path (Join-Path $deps "VST3_SDK/pluginterfaces/vst/ivstaudioprocessor.h"))) { throw "VST3 SDK link is broken" }
-if (-not (Test-Path (Join-Path $deps "VST2_SDK/pluginterfaces/vst2.x/aeffectx.h"))) { throw "VST2 SDK link is broken" }
+if ($hasVst2 -and -not (Test-Path (Join-Path $deps "VST2_SDK/pluginterfaces/vst2.x/aeffectx.h"))) { throw "VST2 SDK link is broken" }
 Write-Host "ready"
