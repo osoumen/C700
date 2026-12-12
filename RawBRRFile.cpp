@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  RawBRRFile.cpp
  *  C700
  *
@@ -15,7 +15,7 @@ void getFileNameDeletingPathExt( const char *path, char *out, int maxLen );
 //-----------------------------------------------------------------------------
 void getInstFileName( const char *path, char *out, int maxLen )
 {
-	//Šg’£q‚ğ.smpl‚É•Ï‚¦‚½ƒtƒ@ƒCƒ‹ƒpƒX‚ğ“¾‚é
+	//æ‹¡å¼µå­ã‚’.smplã«å¤‰ãˆãŸãƒ•ã‚¡ã‚¤ãƒ«ãƒ‘ã‚¹ã‚’å¾—ã‚‹
 #if MAC
 	CFURLRef	url = CFURLCreateFromFileSystemRepresentation(NULL, (UInt8*)path, strlen(path), false);
 	CFURLRef	extlesspath=CFURLCreateCopyDeletingPathExtension(NULL, url);
@@ -28,7 +28,7 @@ void getInstFileName( const char *path, char *out, int maxLen )
 #else
 	int	len = static_cast<int>(strlen(path));
 	int extPos = len;
-	//"."‚ÌˆÊ’u‚ğŒŸõ
+	//"."ã®ä½ç½®ã‚’æ¤œç´¢
 	for ( int i=len-1; i>=0; i-- ) {
 		if ( path[i] == '.' ) {
 			extPos = i;
@@ -56,9 +56,9 @@ RawBRRFile::~RawBRRFile()
 bool RawBRRFile::Load()
 {
 	bool result;
-	//Å‰‚ÉAæ“ª2ƒoƒCƒg‚Éƒ‹[ƒvƒ|ƒCƒ“ƒg‚ª‚ ‚é‚Æ‰¼’è‚µ‚Ä“Ç‚İ‚İ‚ğ‚İ‚é
+	//æœ€åˆã«ã€å…ˆé ­2ãƒã‚¤ãƒˆã«ãƒ«ãƒ¼ãƒ—ãƒã‚¤ãƒ³ãƒˆãŒã‚ã‚‹ã¨ä»®å®šã—ã¦èª­ã¿è¾¼ã¿ã‚’è©¦ã¿ã‚‹
 	result = tryLoad(false);
-	//“Ç‚ß‚È‚©‚Á‚½ê‡‚ÍA¶‚Ìrrƒf[ƒ^‚Æ‚µ‚Ä“Ç‚İ‚Ş
+	//èª­ã‚ãªã‹ã£ãŸå ´åˆã¯ã€ç”Ÿã®rrãƒ‡ãƒ¼ã‚¿ã¨ã—ã¦èª­ã¿è¾¼ã‚€
 	if ( result == false ) {
 		result = tryLoad(true);
 	}
@@ -74,7 +74,7 @@ bool RawBRRFile::tryLoad(bool noLoopPoint)
 		return false;
 	}
 	
-	//ƒ‹[ƒvƒ|ƒCƒ“ƒg—L‚è‚Ìƒf[ƒ^‚ÍA3ƒoƒCƒg–ÚˆÈ~‚É“Ç‚İ‚Ş
+	//ãƒ«ãƒ¼ãƒ—ãƒã‚¤ãƒ³ãƒˆæœ‰ã‚Šã®ãƒ‡ãƒ¼ã‚¿ã¯ã€3ãƒã‚¤ãƒˆç›®ä»¥é™ã«èª­ã¿è¾¼ã‚€
 	if( noLoopPoint ) {
 		dataOffset = 2;
 		mFileData[0] = 0;
@@ -97,7 +97,7 @@ bool RawBRRFile::tryLoad(bool noLoopPoint)
     CFRelease( filestream );
 	CFRelease( url );
 #else
-	//VST‚Ì‚Æ‚«‚Ìƒtƒ@ƒCƒ‹“Ç‚İ‚İˆ—
+	//VSTã®ã¨ãã®ãƒ•ã‚¡ã‚¤ãƒ«èª­ã¿è¾¼ã¿å‡¦ç†
 	HANDLE	hFile;
 	
 	hFile = CreateFile( mPath, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL );
@@ -110,12 +110,12 @@ bool RawBRRFile::tryLoad(bool noLoopPoint)
 #endif
 	
 	mInst.lp = (mFileData[1] << 8) | mFileData[0];
-	//æ“ª2ƒoƒCƒg(ƒŠƒgƒ‹ƒGƒ“ƒfƒBƒAƒ“)‚Ì”’l+2‚æ‚èƒtƒ@ƒCƒ‹ƒTƒCƒY‚ª‘å‚«‚¢
+	//å…ˆé ­2ãƒã‚¤ãƒˆ(ãƒªãƒˆãƒ«ã‚¨ãƒ³ãƒ‡ã‚£ã‚¢ãƒ³)ã®æ•°å€¤+2ã‚ˆã‚Šãƒ•ã‚¡ã‚¤ãƒ«ã‚µã‚¤ã‚ºãŒå¤§ãã„
 	if ( mInst.lp+2 > mFileSize ) {
 		return false;
 	}
 	
-	//ƒ‹[ƒvƒ|ƒCƒ“ƒg‚ÌŸ‚ÌƒoƒCƒg‚©‚ç9ƒoƒCƒg‚¸‚Âi‚ßAƒGƒ“ƒhƒtƒ‰ƒO‚ğ’T‚·
+	//ãƒ«ãƒ¼ãƒ—ãƒã‚¤ãƒ³ãƒˆã®æ¬¡ã®ãƒã‚¤ãƒˆã‹ã‚‰9ãƒã‚¤ãƒˆãšã¤é€²ã‚ã€ã‚¨ãƒ³ãƒ‰ãƒ•ãƒ©ã‚°ã‚’æ¢ã™
     BRRData fileBrr;
 	fileBrr.data = mFileData+2;
 	fileBrr.size = mFileSize-2;
@@ -125,26 +125,26 @@ bool RawBRRFile::tryLoad(bool noLoopPoint)
 		int end_flag = fileBrr.data[i] & 0x01;
 		if ( end_flag ) {
 			endflag_pos = i;
-			mInst.loop = (fileBrr.data[i] & 0x02)?true:false;	//ÅIƒuƒƒbƒN‚Ìƒ‹[ƒvƒtƒ‰ƒO‚Åƒ‹[ƒv—L‚è–³‚µ‚ğ”»’f
+			mInst.loop = (fileBrr.data[i] & 0x02)?true:false;	//æœ€çµ‚ãƒ–ãƒ­ãƒƒã‚¯ã®ãƒ«ãƒ¼ãƒ—ãƒ•ãƒ©ã‚°ã§ãƒ«ãƒ¼ãƒ—æœ‰ã‚Šç„¡ã—ã‚’åˆ¤æ–­
 			num_endflag++;
 		}
 	}
     mInst.setBRRData(&fileBrr);
 	
-	//ƒGƒ“ƒhƒtƒ‰ƒO‚Ì”‚ª‚P‚ÂˆÈŠO‚¾‚ÆƒGƒ‰[
+	//ã‚¨ãƒ³ãƒ‰ãƒ•ãƒ©ã‚°ã®æ•°ãŒï¼‘ã¤ä»¥å¤–ã ã¨ã‚¨ãƒ©ãƒ¼
 	if ( num_endflag != 1 ) {
 		return false;
 	}
 	
-	//ƒGƒ“ƒhƒtƒ‰ƒO‚ÌˆÊ’u‚ªƒ‹[ƒvƒ|ƒCƒ“ƒg‚æ‚è‘O‚¾‚ÆƒGƒ‰[
+	//ã‚¨ãƒ³ãƒ‰ãƒ•ãƒ©ã‚°ã®ä½ç½®ãŒãƒ«ãƒ¼ãƒ—ãƒã‚¤ãƒ³ãƒˆã‚ˆã‚Šå‰ã ã¨ã‚¨ãƒ©ãƒ¼
 	if ( endflag_pos < mInst.lp ) {
 		mInst.lp = endflag_pos + 9;
 	}
 	
-	//instƒf[ƒ^‚Ì‰Šú‰»
+	//instãƒ‡ãƒ¼ã‚¿ã®åˆæœŸåŒ–
 	getFileNameDeletingPathExt(mPath, mInst.pgname, PROGRAMNAME_MAX_LEN);
 	mHasData = HAS_PGNAME;
-    // TODO: C700Properties‚©‚ç‰Šú’l‚ğ“Ç‚İ‚Ş
+    // TODO: C700Propertiesã‹ã‚‰åˆæœŸå€¤ã‚’èª­ã¿è¾¼ã‚€
 	mInst.rate = 32000.0;
 	mInst.basekey = 60;
 	mInst.lowkey = 0;
@@ -160,6 +160,7 @@ bool RawBRRFile::tryLoad(bool noLoopPoint)
 	mInst.echo = false;
 	mInst.bank = 0;
     mInst.monoMode = false;
+    mInst.monoLegato = true;
     mInst.portamentoOn = false;
     mInst.pmOn = false;
     mInst.noiseOn = false;
@@ -169,24 +170,24 @@ bool RawBRRFile::tryLoad(bool noLoopPoint)
 	mInst.isEmphasized = false;
 	mInst.sourceFile[0] = 0;
 	
-	//“¯–¼‚ÅAŠg’£q‚ª '.smpl'‚Ìƒtƒ@ƒCƒ‹‚ª‚ ‚é
+	//åŒåã§ã€æ‹¡å¼µå­ãŒ '.smpl'ã®ãƒ•ã‚¡ã‚¤ãƒ«ãŒã‚ã‚‹
 	getInstFileName(mPath,mInstFilePath,PATH_LEN_MAX);
 	FILE	*fp;
 	fp = fopen(mInstFilePath, "r");
 	if ( fp == NULL ) {
 		goto success;
 	}
-	//ƒwƒbƒ_‚Ìƒ`ƒFƒbƒN
+	//ãƒ˜ãƒƒãƒ€ã®ãƒã‚§ãƒƒã‚¯
 	char	buf[1024];
 	fgets(buf, sizeof(buf), fp);
 	if ( strncmp(buf, "[C700SMPL]", 10) != 0 ) {
 		goto success;
 	}
 	
-	//instî•ñ‚ğ“Ç‚İ‚Ş
-    // TODO: C700Properties‚Ìsavekey‚ğg‚Á‚½•û–@‚É•ÏX‚·‚é
+	//instæƒ…å ±ã‚’èª­ã¿è¾¼ã‚€
+    // TODO: C700Propertiesã®savekeyã‚’ä½¿ã£ãŸæ–¹æ³•ã«å¤‰æ›´ã™ã‚‹
 	while ( fscanf(fp, "%[^=]s", buf) != EOF ) {
-		getc(fp);	//"="‚Ì‹ó“Ç‚İ
+		getc(fp);	//"="ã®ç©ºèª­ã¿
 		if ( strcmp(buf, "progname")==0 ) {
 			fscanf(fp, "%[^\n]s", buf);
 			strncpy(mInst.pgname, buf, PROGRAMNAME_MAX_LEN);
@@ -258,6 +259,12 @@ bool RawBRRFile::tryLoad(bool noLoopPoint)
 			mInst.monoMode = val?true:false;
 			mHasData |= HAS_MONOMODE;
 		}
+        else if ( strcmp(buf, "monoLegato")==0 ) {
+			int	val;
+			fscanf(fp, "%d", &val );
+			mInst.monoLegato = val?true:false;
+			mHasData |= HAS_MONOLEGATO;
+		}
 		else if ( strcmp(buf, "portamentoOn")==0 ) {
 			int	val;
 			fscanf(fp, "%d", &val );
@@ -299,7 +306,7 @@ bool RawBRRFile::tryLoad(bool noLoopPoint)
 			mInst.noiseOn = val?true:false;
 			mHasData |= HAS_NOISEON;
 		}
-		fgets(buf, sizeof(buf), fp);	//"\n"‚Ì‹ó“Ç‚İ
+		fgets(buf, sizeof(buf), fp);	//"\n"ã®ç©ºèª­ã¿
     }
 	fclose(fp);
     
@@ -310,7 +317,7 @@ bool RawBRRFile::tryLoad(bool noLoopPoint)
         }
     }
 	
-	//“Ç‚İ‚İ‚É¬Œ÷
+	//èª­ã¿è¾¼ã¿ã«æˆåŠŸ
 success:
 	mIsLoaded = true;
 	return true;
@@ -326,16 +333,16 @@ bool RawBRRFile::Write()
 	if ( mIsLoaded != true ) {
 		return false;
 	}
-	//instƒtƒ@ƒCƒ‹‚ÌƒpƒX‚ğì¬
+	//instãƒ•ã‚¡ã‚¤ãƒ«ã®ãƒ‘ã‚¹ã‚’ä½œæˆ
 	getInstFileName(mPath,mInstFilePath,PATH_LEN_MAX);
 	
-	//.brrƒtƒ@ƒCƒ‹‚ğ‘‚«o‚·
+	//.brrãƒ•ã‚¡ã‚¤ãƒ«ã‚’æ›¸ãå‡ºã™
 	FILE	*fp;
 	fp = fopen(mPath, "wb");
 	fwrite(mFileData, sizeof(unsigned char), mFileSize, fp);
 	fclose(fp);
 	
-	//.instƒtƒ@ƒCƒ‹‚É‰¹Fƒpƒ‰ƒ[ƒ^‚ğ‘‚«o‚·
+	//.instãƒ•ã‚¡ã‚¤ãƒ«ã«éŸ³è‰²ãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ã‚’æ›¸ãå‡ºã™
 	fp = fopen(mInstFilePath, "w");
     if (fp == NULL) {
         return false;
@@ -359,6 +366,7 @@ bool RawBRRFile::Write()
     fprintf(fp, "noiseon=%d\n",mInst.noiseOn?1:0);
 	fprintf(fp, "bank=%d\n",mInst.bank);
     fprintf(fp, "monoMode=%d\n",mInst.monoMode?1:0);
+    fprintf(fp, "monoLegato=%d\n",mInst.monoLegato?1:0);
     fprintf(fp, "portamentoOn=%d\n",mInst.portamentoOn?1:0);
     fprintf(fp, "portamentoRate=%d\n",mInst.portamentoRate);
     fprintf(fp, "noteOnPriority=%d\n",mInst.noteOnPriority);
@@ -385,17 +393,17 @@ const InstParams *RawBRRFile::GetLoadedInst() const
 void RawBRRFile::StoreInst( const InstParams *inst )
 {
 	mInst = *inst;
-	mHasData = 0x3fff;		//HAS_SOURCEFILEˆÈŠO‚Ìƒtƒ‰ƒO
+	mHasData = 0x3fff;		//HAS_SOURCEFILEä»¥å¤–ã®ãƒ•ãƒ©ã‚°
 	if ( strlen(mInst.sourceFile) > 0 ) {
 		mHasData |= HAS_SOURCEFILE;
 	}
 	
-	//ƒf[ƒ^ƒTƒCƒY‚Éƒ‹[ƒvƒ|ƒCƒ“ƒg‚ğ‰Á‚¦‚½ƒTƒCƒY‚ªƒtƒ@ƒCƒ‹ƒTƒCƒY
+	//ãƒ‡ãƒ¼ã‚¿ã‚µã‚¤ã‚ºã«ãƒ«ãƒ¼ãƒ—ãƒã‚¤ãƒ³ãƒˆã‚’åŠ ãˆãŸã‚µã‚¤ã‚ºãŒãƒ•ã‚¡ã‚¤ãƒ«ã‚µã‚¤ã‚º
 	mFileSize = mInst.brrSize() + 2;
-	//ƒtƒ@ƒCƒ‹ƒTƒCƒY‚Éˆê‰ãŒÀ‚ğİ‚¯‚é
+	//ãƒ•ã‚¡ã‚¤ãƒ«ã‚µã‚¤ã‚ºã«ä¸€å¿œä¸Šé™ã‚’è¨­ã‘ã‚‹
 	if ( mFileSize > MAX_FILE_SIZE ) mFileSize = MAX_FILE_SIZE;
 	
-	//ƒtƒ@ƒCƒ‹‚Ìæ“ª2ƒoƒCƒg‚Éƒ‹[ƒvƒ|ƒCƒ“ƒg‚ğƒZƒbƒg
+	//ãƒ•ã‚¡ã‚¤ãƒ«ã®å…ˆé ­2ãƒã‚¤ãƒˆã«ãƒ«ãƒ¼ãƒ—ãƒã‚¤ãƒ³ãƒˆã‚’ã‚»ãƒƒãƒˆ
 	mFileData[0] = mInst.lp & 0xff;
 	mFileData[1] = (mInst.lp >> 8) & 0xff;
 	

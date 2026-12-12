@@ -10,7 +10,7 @@
 #define C700_RecordingViewCntls_h
 
 
-#include "GUIUtils.h"
+#include "ControlInstances.h"
 #include "C700Properties.h"
 
 ControlInstances	sRecordingViewCntls[] = {

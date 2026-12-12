@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  AudioFile.h
  *  C700
  *
@@ -46,7 +46,7 @@ public:
 	short	*GetAudioData();
 	int		GetLoadedSamples();
 	bool	GetInstData( InstData *instData );
-	bool	IsVarid();	//ƒ[ƒh‚ª‰Â”\‚Å‚ ‚é‚È‚çtrue
+	bool	IsVarid();	//ãƒ­ãƒ¼ãƒ‰ãŒå¯èƒ½ã§ã‚ã‚‹ãªã‚‰true
 	
 private:
 	static const unsigned int MAXIMUM_SAMPLES = 116480*10;

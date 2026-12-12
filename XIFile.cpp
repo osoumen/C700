@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  XIFile.cpp
  *  C700
  *
@@ -105,9 +105,9 @@ bool XIFile::SetDataFromChip( const C700Driver *chip, int targetProgram, double 
 		vol = (int)( abs(vp->volL) + abs(vp->volR) ) / 4;
 	}
 	
-	//ƒGƒ“ƒxƒ[ƒv‚Ì‹ß—
+	//ã‚¨ãƒ³ãƒ™ãƒ­ãƒ¼ãƒ—ã®è¿‘ä¼¼
 	if ( multisample ) {
-		//ƒTƒ“ƒvƒ‹–ˆ‚É‚Íİ’èo—ˆ‚È‚¢‚æ‚¤‚È‚Ì‚Å”ñ‘Î‰
+		//ã‚µãƒ³ãƒ—ãƒ«æ¯ã«ã¯è¨­å®šå‡ºæ¥ãªã„ã‚ˆã†ãªã®ã§éå¯¾å¿œ
 		for (int i=0; i<4; i++) {
 			xih.venv[i*2] = EndianU16_NtoL( i*10 );
 			xih.venv[i*2+1] = EndianU16_NtoL( 64 );
@@ -122,7 +122,7 @@ bool XIFile::SetDataFromChip( const C700Driver *chip, int targetProgram, double 
 		else {
 			xih.venv[1] = 0;
 		}
-		xih.venv[2] = EndianU16_NtoL( GetARTicks( vp->ar, tempo ) );	//tick”’l‚Íƒeƒ“ƒ|’l‚ÉˆË‘¶‚·‚é
+		xih.venv[2] = EndianU16_NtoL( GetARTicks( vp->ar, tempo ) );	//tickæ•°å€¤ã¯ãƒ†ãƒ³ãƒå€¤ã«ä¾å­˜ã™ã‚‹
 		xih.venv[3] = EndianU16_NtoL( vol );
 		xih.venv[4] = EndianU16_NtoL( xih.venv[2] + GetDRTicks( vp->dr, tempo ) );
 		xih.venv[5] = EndianU16_NtoL( vol * (vp->sl + 1) / 8 );
@@ -156,7 +156,7 @@ bool XIFile::SetDataFromChip( const C700Driver *chip, int targetProgram, double 
 	for (int ismp=start_prg; ismp<=end_prg; ismp++) {
 		if ( chip->getVP(ismp)->hasBrrData() && chip->getVP(ismp)->bank == selectBank ) {
 			
-			//Œ³ƒtƒ@ƒCƒ‹‚Ìƒwƒbƒ_[î•ñ‚ğ“Ç‚İ‚Ş
+			//å…ƒãƒ•ã‚¡ã‚¤ãƒ«ã®ãƒ˜ãƒƒãƒ€ãƒ¼æƒ…å ±ã‚’èª­ã¿è¾¼ã‚€
 			bool	existSrcFile = false;
 			if ( chip->getVP(ismp)->sourceFile[0] ) {
 				AudioFile::InstData	inst;
@@ -183,7 +183,7 @@ bool XIFile::SetDataFromChip( const C700Driver *chip, int targetProgram, double 
 			double avr = ( abs(chip->getVP(ismp)->volL) + abs(chip->getVP(ismp)->volR) ) / 2;
 			double pan = (abs(chip->getVP(ismp)->volR) * 128) / avr;
 			if ( pan > 255 ) pan = 255;
-			xsh.vol = 64;	//•Ï‰»‚µ‚È‚¢H
+			xsh.vol = 64;	//å¤‰åŒ–ã—ãªã„ï¼Ÿ
 			xsh.pan = pan;
 			xsh.type = 0x10;	//CHN_16BIT
 			if ( chip->getVP(ismp)->loop ) {
@@ -211,10 +211,10 @@ bool XIFile::SetDataFromChip( const C700Driver *chip, int targetProgram, double 
 		if ( chip->getVP(ismp)->hasBrrData() && chip->getVP(ismp)->bank == selectBank ) {
 			short	*wavedata;
 			int		numSamples;
-			bool	existSrcFile = false;	//Œ³ƒtƒ@ƒCƒ‹‚ª‘¶İ‚·‚é‚©H
+			bool	existSrcFile = false;	//å…ƒãƒ•ã‚¡ã‚¤ãƒ«ãŒå­˜åœ¨ã™ã‚‹ã‹ï¼Ÿ
 			
 			if ( chip->getVP(ismp)->sourceFile[0] ) {
-				//Œ³ƒtƒ@ƒCƒ‹‚©‚ç”gŒ`‚ğ“Ç‚İ‚Ş
+				//å…ƒãƒ•ã‚¡ã‚¤ãƒ«ã‹ã‚‰æ³¢å½¢ã‚’èª­ã¿è¾¼ã‚€
 				AudioFile	origFile(chip->getVP(ismp)->sourceFile,false);
 				origFile.Load();
 				
@@ -226,13 +226,13 @@ bool XIFile::SetDataFromChip( const C700Driver *chip, int targetProgram, double 
 					if ( chip->getVP(ismp)->isEmphasized ) {
 						emphasis(wavedata, numSamples);
 					}
-					wavedata[0] = 0;	//æ“ª‚É‘}“ü‚·‚é‚Ì‚Í–{“–‚Í—Ç‚¢‚Ì‚¾‚ª
+					wavedata[0] = 0;	//å…ˆé ­ã«æŒ¿å…¥ã™ã‚‹ã®ã¯æœ¬å½“ã¯è‰¯ã„ã®ã ãŒ
 					
 					existSrcFile = true;
 				}
 			}
 			
-			//ƒ\[ƒXƒtƒ@ƒCƒ‹‚ª–³‚¢ê‡‚Íbrrƒf[ƒ^‚ğƒfƒR[ƒh‚µ‚Äg—p‚·‚é
+			//ã‚½ãƒ¼ã‚¹ãƒ•ã‚¡ã‚¤ãƒ«ãŒç„¡ã„å ´åˆã¯brrãƒ‡ãƒ¼ã‚¿ã‚’ãƒ‡ã‚³ãƒ¼ãƒ‰ã—ã¦ä½¿ç”¨ã™ã‚‹
 			if ( existSrcFile == false ) {
 				numSamples = chip->getVP(ismp)->brrSamples();
 				//wavedata = new short[numSamples];
@@ -244,7 +244,7 @@ bool XIFile::SetDataFromChip( const C700Driver *chip, int targetProgram, double 
 			s_old = wavedata[0];
 			for ( int i=0; i<numSamples; i++ ) {
 				s_new = wavedata[i];
-				// ·•ª’l‚É•ÏŠ·‚ª•K—vH
+				// å·®åˆ†å€¤ã«å¤‰æ›ãŒå¿…è¦ï¼Ÿ
 				wavedata[i] = s_new - s_old;
 				wavedata[i] = EndianS16_NtoL( wavedata[i] );
 				s_old = s_new;
@@ -280,27 +280,27 @@ int	RenumberKeyMap( unsigned char *snum, int size )
     for (int i=0; i<MAX_PROGS; i++) {
         progs[i] = 0;
     }
-	// ‘ƒvƒƒOƒ‰ƒ€”‚ğ’²‚×‚é
+	// ç·ãƒ—ãƒ­ã‚°ãƒ©ãƒ æ•°ã‚’èª¿ã¹ã‚‹
 	for ( int i=0; i<size; i++ ) {
 		bool exist = false;
-		// ’T‚·
+		// æ¢ã™
 		for ( int j=0; j<num_progs; j++ ) {
 			if ( snum[i] == progs[j] ) {
-				// Œ©‚Â‚¯‚½
+				// è¦‹ã¤ã‘ãŸ
 				exist = true;
 				break;
 			}
 		}
-		// V‚µ‚¢ƒvƒƒOƒ‰ƒ€”Ô†‚ğŒ©‚Â‚¯‚½‚ç”z—ñ‚É’Ç‰Á
+		// æ–°ã—ã„ãƒ—ãƒ­ã‚°ãƒ©ãƒ ç•ªå·ã‚’è¦‹ã¤ã‘ãŸã‚‰é…åˆ—ã«è¿½åŠ 
 		if ( !exist ) {
 			progs[num_progs] = snum[i];
 			num_progs++;
 		}
 	}
-	// progs‚ğ¸‡‚Éƒ\[ƒg
+	// progsã‚’æ˜‡é †ã«ã‚½ãƒ¼ãƒˆ
 	std::sort(progs, progs+num_progs);
 	
-	// •ÏŠ·ƒe[ƒuƒ‹‚ğì¬
+	// å¤‰æ›ãƒ†ãƒ¼ãƒ–ãƒ«ã‚’ä½œæˆ
 	int trans_table[MAX_PROGS];
 	for ( int i=0; i<MAX_PROGS; i++ ) {
 		trans_table[i] = i;
@@ -309,7 +309,7 @@ int	RenumberKeyMap( unsigned char *snum, int size )
 		trans_table[progs[i]] = i;
 	}
 	
-	// •ÏŠ·
+	// å¤‰æ›
 	for ( int i=0; i<size; i++ ) {
 		snum[i] = trans_table[ snum[i] ];
 	}
@@ -337,7 +337,7 @@ int GetARTicks( int ar, double tempo )
 		0.006,
 		0
 	};
-	//l•ª‰¹•„25tick
+	//å››åˆ†éŸ³ç¬¦ï¼25tick
 	double tick_per_sec = tempo/60.0 * 25;
 	return (int)(basetime[ar] * tick_per_sec);
 }
@@ -355,9 +355,9 @@ int GetDRTicks( int dr, double tempo )
 		0.074,
 		0.037
 	};
-	//l•ª‰¹•„25tick
+	//å››åˆ†éŸ³ç¬¦ï¼25tick
 	double tick_per_sec = tempo/60.0 * 25;
-	//tick_per_sec /= 2;	//ÀÛ‚Í”¼•ª‚­‚ç‚¢‚È‚æ‚¤‚È‹C‚ª‚·‚éHH
+	//tick_per_sec /= 2;	//å®Ÿéš›ã¯åŠåˆ†ãã‚‰ã„ãªã‚ˆã†ãªæ°—ãŒã™ã‚‹ï¼Ÿï¼Ÿ
 	return (int)(basetime[dr] * tick_per_sec);
 }
 
@@ -398,7 +398,7 @@ int GetSRTicks( int sr, double tempo )
 		0.037,
 		0.028
 	};
-	//l•ª‰¹•„25tick
+	//å››åˆ†éŸ³ç¬¦ï¼25tick
 	double tick_per_sec = tempo/60.0 * 25;
 	return (int)(basetime[sr] * tick_per_sec);
 }

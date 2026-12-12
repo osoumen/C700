@@ -1,4 +1,4 @@
-/*
+﻿/*
  *  FileAccess.h
  *  C700
  *
@@ -12,6 +12,11 @@
 #if _WIN32
 #include <windows.h>
 #endif
+
+// ファイルパスの補助関数（実装は FileAccess.cpp）
+void getFileNameParentPath( const char *path, char *out, int maxLen );
+void getFileNameDeletingPathExt( const char *path, char *out, int maxLen );
+void getFileNameExt( const char *path, char *out, int maxLen );
 
 class FileAccess {
 public:

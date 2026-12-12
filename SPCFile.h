@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  SPCFile.h
  *  C700
  *
@@ -19,7 +19,7 @@ public:
 	
 	unsigned char	*GetRamData() { return mSpcPlay.GetRam(); }
 	unsigned char	*GetSampleIndex( int sampleIndex, int *size );
-	int				GetLoopSizeIndex( int samleIndex );	//•‰”‚Åƒ‹[ƒv–³‚µ
+	int				GetLoopSizeIndex( int samleIndex );	//è² æ•°ã§ãƒ«ãƒ¼ãƒ—ç„¡ã—
 	
 	virtual bool	Load();
 	

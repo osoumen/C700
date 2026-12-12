@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  AudioFile.cpp
  *  C700
  *
@@ -64,7 +64,7 @@ bool AudioFile::Load()
 	OSStatus err;
 	UInt32 size;
 	
-    // ƒtƒ@ƒCƒ‹‚ğŠJ‚­
+    // ãƒ•ã‚¡ã‚¤ãƒ«ã‚’é–‹ã
 	CFURLRef	url = CFURLCreateFromFileSystemRepresentation(NULL, (const UInt8*)GetFilePath(), strlen(GetFilePath()), false);
 	err = AudioFileOpenURL(url, kAudioFileReadPermission, 0, &mAudioFileID);
 	CFRelease(url);
@@ -73,7 +73,7 @@ bool AudioFile::Load()
         return false;
     }
 	
-    // ŠJ‚¢‚½ƒtƒ@ƒCƒ‹‚ÌŠî–{î•ñ‚ğ fileDescription ‚Ö
+    // é–‹ã„ãŸãƒ•ã‚¡ã‚¤ãƒ«ã®åŸºæœ¬æƒ…å ±ã‚’ fileDescription ã¸
     size = sizeof(AudioStreamBasicDescription);
 	err = AudioFileGetProperty(mAudioFileID, kAudioFilePropertyDataFormat, 
 							   &size, &fileDescription);
@@ -83,7 +83,7 @@ bool AudioFile::Load()
         return false;
     }
 	
-    // ŠJ‚¢‚½ƒtƒ@ƒCƒ‹‚Ìƒf[ƒ^•”‚ÌƒoƒCƒg”‚ğ dataSize ‚Ö
+    // é–‹ã„ãŸãƒ•ã‚¡ã‚¤ãƒ«ã®ãƒ‡ãƒ¼ã‚¿éƒ¨ã®ãƒã‚¤ãƒˆæ•°ã‚’ dataSize ã¸
     size = sizeof(SInt64);
 	err = AudioFileGetProperty(mAudioFileID, kAudioFilePropertyAudioDataByteCount, 
 							   &size, &dataSize64);
@@ -103,28 +103,28 @@ bool AudioFile::Load()
         return false;
     }
 	
-	// Instrumentî•ñ‚ğ‰Šú‰»
+	// Instrumentæƒ…å ±ã‚’åˆæœŸåŒ–
 	mInstData.basekey	= 60;
 	mInstData.lowkey	= 0;
 	mInstData.highkey	= 127;
 	mInstData.loop		= 0;
 	
-	//ƒ‹[ƒvƒ|ƒCƒ“ƒg‚Ìæ“¾
+	//ãƒ«ãƒ¼ãƒ—ãƒã‚¤ãƒ³ãƒˆã®å–å¾—
 	Float64		st_point=0.0,end_point=0.0;
 	if ( fileTypeID == kAudioFileAIFFType || fileTypeID == kAudioFileAIFCType ) {
-		//INSTƒ`ƒƒƒ“ƒN‚Ìæ“¾
+		//INSTãƒãƒ£ãƒ³ã‚¯ã®å–å¾—
 		AudioFileGetUserDataSize(mAudioFileID, 'INST', 0, &size);
 		if ( size > 4 ) {
 			UInt8	*instChunk = new UInt8[size];
 			AudioFileGetUserData(mAudioFileID, 'INST', 0, &size, instChunk);
 			
-			//MIDIî•ñ‚Ìæ“¾
+			//MIDIæƒ…å ±ã®å–å¾—
 			mInstData.basekey = instChunk[0];
 			mInstData.lowkey = instChunk[2];
 			mInstData.highkey = instChunk[3];
 			
-			if ( instChunk[9] > 0 ) {	//ƒ‹[ƒvƒtƒ‰ƒO‚ğŠm”F
-				//ƒ}[ƒJ[‚Ìæ“¾
+			if ( instChunk[9] > 0 ) {	//ãƒ«ãƒ¼ãƒ—ãƒ•ãƒ©ã‚°ã‚’ç¢ºèª
+				//ãƒãƒ¼ã‚«ãƒ¼ã®å–å¾—
 				UInt32	writable;
 				err = AudioFileGetPropertyInfo(mAudioFileID, kAudioFilePropertyMarkerList,
 											   &size, &writable);
@@ -144,7 +144,7 @@ bool AudioFile::Load()
 					return NULL;
 				}
 				
-				//ƒ‹[ƒvƒ|ƒCƒ“ƒg‚Ìİ’è
+				//ãƒ«ãƒ¼ãƒ—ãƒã‚¤ãƒ³ãƒˆã®è¨­å®š
 				for (unsigned int i=0; i<markers->mNumberMarkers; i++) {
 					if (markers->mMarkers[i].mMarkerID == instChunk[11] ) {
 						st_point = markers->mMarkers[i].mFramePosition;
@@ -164,7 +164,7 @@ bool AudioFile::Load()
 		
 	}
 	else if ( fileTypeID == kAudioFileWAVEType ) {
-		//smplƒ`ƒƒƒ“ƒN‚Ìæ“¾
+		//smplãƒãƒ£ãƒ³ã‚¯ã®å–å¾—
 		AudioFileGetUserDataSize( mAudioFileID, 'smpl', 0, &size );
 		if ( size >= sizeof(WAV_smpl) ) {
 			UInt8	*smplChunk = new UInt8[size];
@@ -177,8 +177,8 @@ bool AudioFile::Load()
 				mInstData.loop = true;
 				mInstData.basekey = EndianU32_LtoN( smpl->note );
 				st_point = EndianU32_LtoN( smpl->start );
-				end_point = EndianU32_LtoN( smpl->end ) + 1;	//SoundForge“™‚Å‚ÍÅIƒ|ƒCƒ“ƒg‚ğŠÜ‚ß‚é‰ğß
-				//end_point = EndianU32_LtoN( smpl->end );	//Peak‚Å‚Í‚È‚º‚©AIFF‚Æ“¯‚¶
+				end_point = EndianU32_LtoN( smpl->end ) + 1;	//SoundForgeç­‰ã§ã¯æœ€çµ‚ãƒã‚¤ãƒ³ãƒˆã‚’å«ã‚ã‚‹è§£é‡ˆ
+				//end_point = EndianU32_LtoN( smpl->end );	//Peakã§ã¯ãªãœã‹AIFFã¨åŒã˜
 			}
 			else {
 				mInstData.basekey = EndianU32_LtoN( smpl->note );
@@ -187,7 +187,7 @@ bool AudioFile::Load()
 		}
 	}
 	
-	//—e—Ê‚Ì§ŒÀ
+	//å®¹é‡ã®åˆ¶é™
 	SInt64	dataSamples = dataSize / fileDescription.mBytesPerFrame;
 	if ( dataSamples > MAXIMUM_SAMPLES ) {
 		dataSize = MAXIMUM_SAMPLES * fileDescription.mBytesPerFrame;
@@ -199,7 +199,7 @@ bool AudioFile::Load()
 		end_point = MAXIMUM_SAMPLES;
 	}
 	
-    // ”gŒ`ˆê“Ç‚İ‚İ—pƒƒ‚ƒŠ‚ğŠm•Û
+    // æ³¢å½¢ä¸€æ™‚èª­ã¿è¾¼ã¿ç”¨ãƒ¡ãƒ¢ãƒªã‚’ç¢ºä¿
     char *fileBuffer;
 	unsigned int	fileBufferSize;
 	if (mInstData.loop) {
@@ -211,7 +211,7 @@ bool AudioFile::Load()
 	fileBuffer = new char[fileBufferSize];
 	memset(fileBuffer, 0, fileBufferSize);
 	
-	// ƒtƒ@ƒCƒ‹‚©‚ç”gŒ`ƒf[ƒ^‚Ì“Ç‚İ‚İ
+	// ãƒ•ã‚¡ã‚¤ãƒ«ã‹ã‚‰æ³¢å½¢ãƒ‡ãƒ¼ã‚¿ã®èª­ã¿è¾¼ã¿
 	err = AudioFileReadBytes(mAudioFileID, false, 0, &dataSize, fileBuffer);
     if (err) {
         //NSLog(@"AudioFileReadBytes failed");
@@ -221,7 +221,7 @@ bool AudioFile::Load()
     }
     AudioFileClose(mAudioFileID);
 	
-    //ƒ‹[ƒv‚ğ“WŠJ‚·‚é
+    //ãƒ«ãƒ¼ãƒ—ã‚’å±•é–‹ã™ã‚‹
     Float64	adjustment = 1.0;
     outputFormat=fileDescription;
 	if (mInstData.loop) {
@@ -236,7 +236,7 @@ bool AudioFile::Load()
 		}
 		dataSize += plusalpha*fileDescription.mBytesPerFrame;
 		
-		//16ƒTƒ“ƒvƒ‹‹«ŠE‚ÉFIX‚·‚é
+		//16ã‚µãƒ³ãƒ—ãƒ«å¢ƒç•Œã«FIXã™ã‚‹
 		adjustment = ( (long long)((end_point-st_point)/16) ) / ((end_point-st_point)/16.0);
 		st_point *= adjustment;
 		end_point *= adjustment;
@@ -248,7 +248,7 @@ bool AudioFile::Load()
 	outputFormat.mBitsPerChannel = 32;
 	outputFormat.mBytesPerPacket = outputFormat.mBytesPerFrame;
 	
-    // ƒoƒCƒgƒI[ƒ_[•ÏŠ·—p‚ÌƒRƒ“ƒo[ƒ^‚ğ—pˆÓ
+    // ãƒã‚¤ãƒˆã‚ªãƒ¼ãƒ€ãƒ¼å¤‰æ›ç”¨ã®ã‚³ãƒ³ãƒãƒ¼ã‚¿ã‚’ç”¨æ„
     AudioConverterRef converter;
 	err = AudioConverterNew(&fileDescription, &outputFormat, &converter);
     if (err) {
@@ -257,7 +257,7 @@ bool AudioFile::Load()
         return false;
     }
 	
-	//ƒTƒ“ƒvƒŠƒ“ƒOƒŒ[ƒg•ÏŠ·‚Ì¿‚ğÅ‚‚Éİ’è
+	//ã‚µãƒ³ãƒ—ãƒªãƒ³ã‚°ãƒ¬ãƒ¼ãƒˆå¤‰æ›ã®è³ªã‚’æœ€é«˜ã«è¨­å®š
 //	if (fileDescription.mSampleRate != outputFormat.mSampleRate) {
 //		size = sizeof(UInt32);
 //		UInt32	setProp = kAudioConverterQuality_Max;
@@ -271,7 +271,7 @@ bool AudioFile::Load()
 //        
 //	}
 	
-    //o—Í‚É•K—v\•ª‚Èƒoƒbƒtƒ@ƒTƒCƒY‚ğ“¾‚é
+    //å‡ºåŠ›ã«å¿…è¦ååˆ†ãªãƒãƒƒãƒ•ã‚¡ã‚µã‚¤ã‚ºã‚’å¾—ã‚‹
 	UInt32	outputSize = dataSize;
 	size = sizeof(UInt32);
 	err = AudioConverterGetProperty(converter, kAudioConverterPropertyCalculateOutputBufferSize, 
@@ -284,7 +284,7 @@ bool AudioFile::Load()
 	}
     UInt32 monoSamples = outputSize/sizeof(float);
     
-    // ƒoƒCƒgƒI[ƒ_[•ÏŠ·
+    // ãƒã‚¤ãƒˆã‚ªãƒ¼ãƒ€ãƒ¼å¤‰æ›
     float *monoData = new float[monoSamples];
 	AudioConverterConvertBuffer(converter, dataSize, fileBuffer,
 								&outputSize, monoData);
@@ -295,7 +295,7 @@ bool AudioFile::Load()
         return false;
     }
     
-    //ƒ‹[ƒv’·‚ª16‚Ì”{”‚Å‚È‚¢ê‡‚ÍƒTƒ“ƒvƒŠƒ“ƒOƒŒ[ƒg•ÏŠ·
+    //ãƒ«ãƒ¼ãƒ—é•·ãŒ16ã®å€æ•°ã§ãªã„å ´åˆã¯ã‚µãƒ³ãƒ—ãƒªãƒ³ã‚°ãƒ¬ãƒ¼ãƒˆå¤‰æ›
     Float64 inputSampleRate = fileDescription.mSampleRate;
     Float64 outputSampleRate = fileDescription.mSampleRate * adjustment;
     int	outSamples = monoSamples;
@@ -312,12 +312,12 @@ bool AudioFile::Load()
                    m_pAudioData, &outSamples, outputSampleRate);
     }
     
-    // Œãn––
+    // å¾Œå§‹æœ«
     delete [] monoData;
     delete [] fileBuffer;
     AudioConverterDispose(converter);
 	
-	//Instƒf[ƒ^‚Ìİ’è
+	//Instãƒ‡ãƒ¼ã‚¿ã®è¨­å®š
 	if ( st_point > MAXIMUM_SAMPLES ) {
 		mInstData.lp = MAXIMUM_SAMPLES;
 	}
@@ -337,9 +337,9 @@ bool AudioFile::Load()
 	
 	return true;
 #else
-	//Windows‚ÌƒI[ƒfƒBƒIƒtƒ@ƒCƒ‹“Ç‚İ‚İˆ—
+	//Windowsã®ã‚ªãƒ¼ãƒ‡ã‚£ã‚ªãƒ•ã‚¡ã‚¤ãƒ«èª­ã¿è¾¼ã¿å‡¦ç†
 
-	// ƒtƒ@ƒCƒ‹‚ğŠJ‚­
+	// ãƒ•ã‚¡ã‚¤ãƒ«ã‚’é–‹ã
 	HMMIO	hmio = NULL;
 	MMRESULT	err;
 	DWORD		size;
@@ -349,7 +349,7 @@ bool AudioFile::Load()
 		return false;
 	}
 	
-	// RIFFƒ`ƒƒƒ“ƒN‚ğ’T‚·
+	// RIFFãƒãƒ£ãƒ³ã‚¯ã‚’æ¢ã™
 	MMCKINFO	riffChunkInfo;
 	riffChunkInfo.fccType = mmioFOURCC('W', 'A', 'V', 'E');
 	err = mmioDescend( hmio, &riffChunkInfo, NULL, MMIO_FINDRIFF );
@@ -362,7 +362,7 @@ bool AudioFile::Load()
 		return false;
 	}
 
-	// ƒtƒH[ƒ}ƒbƒgƒ`ƒƒƒ“ƒN‚ğ’T‚·
+	// ãƒ•ã‚©ãƒ¼ãƒãƒƒãƒˆãƒãƒ£ãƒ³ã‚¯ã‚’æ¢ã™
 	MMCKINFO	formatChunkInfo;
 	formatChunkInfo.ckid = mmioFOURCC('f', 'm', 't', ' ');
 	err = mmioDescend( hmio, &formatChunkInfo, &riffChunkInfo, MMIO_FINDCHUNK );
@@ -375,7 +375,7 @@ bool AudioFile::Load()
 		return false;
 	}
 
-	//ƒtƒH[ƒ}ƒbƒgî•ñ‚ğæ“¾
+	//ãƒ•ã‚©ãƒ¼ãƒãƒƒãƒˆæƒ…å ±ã‚’å–å¾—
 	WAVEFORMATEX	pcmWaveFormat;
 	DWORD			fmsize = (formatChunkInfo.cksize > sizeof(WAVEFORMATEX)) ? sizeof(WAVEFORMATEX):formatChunkInfo.cksize;
 	size = mmioRead( hmio, (HPSTR)&pcmWaveFormat, fmsize );
@@ -389,13 +389,13 @@ bool AudioFile::Load()
 	}
 	mmioAscend(hmio, &formatChunkInfo, 0);
 
-	// Instrumentî•ñ‚ğ‰Šú‰»
+	// Instrumentæƒ…å ±ã‚’åˆæœŸåŒ–
 	mInstData.basekey	= 60;
 	mInstData.lowkey	= 0;
 	mInstData.highkey	= 127;
 	mInstData.loop		= 0;
 
-	//smplƒ`ƒƒƒ“ƒN‚ğ’T‚·
+	//smplãƒãƒ£ãƒ³ã‚¯ã‚’æ¢ã™
 	MMCKINFO	smplChunkInfo;
 	smplChunkInfo.ckid = mmioFOURCC('s', 'm', 'p', 'l');
 	err = mmioDescend( hmio, &smplChunkInfo, &riffChunkInfo, MMIO_FINDCHUNK );
@@ -405,7 +405,7 @@ bool AudioFile::Load()
 	double	st_point=0.0;
 	double	end_point=0.0;
 	if ( smplChunkInfo.cksize >= sizeof(WAV_smpl) ) {
-		//ƒ‹[ƒvƒ|ƒCƒ“ƒg‚Ìæ“¾
+		//ãƒ«ãƒ¼ãƒ—ãƒã‚¤ãƒ³ãƒˆã®å–å¾—
 		unsigned char	*smplChunk = new unsigned char[smplChunkInfo.cksize];
 		size = mmioRead(hmio,(HPSTR)smplChunk, smplChunkInfo.cksize);
 		WAV_smpl	*smpl = (WAV_smpl *)smplChunk;
@@ -414,7 +414,7 @@ bool AudioFile::Load()
 			mInstData.loop = 1;
 			mInstData.basekey = smpl->note;
 			st_point = smpl->start;
-			end_point = smpl->end + 1;	//SoundForge“™‚Å‚ÍÅIƒ|ƒCƒ“ƒg‚ğŠÜ‚ß‚é‰ğß
+			end_point = smpl->end + 1;	//SoundForgeç­‰ã§ã¯æœ€çµ‚ãƒã‚¤ãƒ³ãƒˆã‚’å«ã‚ã‚‹è§£é‡ˆ
 		}
 		else {
 			mInstData.basekey = smpl->note;
@@ -423,7 +423,7 @@ bool AudioFile::Load()
 	}
 	mmioAscend(hmio, &formatChunkInfo, 0);
 
-	//dataƒ`ƒƒƒ“ƒN‚ğ’T‚·
+	//dataãƒãƒ£ãƒ³ã‚¯ã‚’æ¢ã™
 	MMCKINFO dataChunkInfo;
 	dataChunkInfo.ckid = mmioFOURCC('d', 'a', 't', 'a');
 	err = mmioDescend( hmio, &dataChunkInfo, &riffChunkInfo, MMIO_FINDCHUNK );
@@ -432,13 +432,13 @@ bool AudioFile::Load()
 		return false;
 	}
 
-	// ”gŒ`ˆê“Ç‚İ‚İ—pƒƒ‚ƒŠ‚ğŠm•Û
+	// æ³¢å½¢ä¸€æ™‚èª­ã¿è¾¼ã¿ç”¨ãƒ¡ãƒ¢ãƒªã‚’ç¢ºä¿
 	unsigned int	dataSize = dataChunkInfo.cksize;
 	int				bytesPerSample = pcmWaveFormat.nBlockAlign;
 	char			*fileBuffer;
 	unsigned int	fileBufferSize;
 
-	//—e—Ê§ŒÀ
+	//å®¹é‡åˆ¶é™
 	int	dataSamples = dataSize / pcmWaveFormat.nBlockAlign;
 	if ( dataSamples > MAXIMUM_SAMPLES ) {
 		dataSize = MAXIMUM_SAMPLES * pcmWaveFormat.nBlockAlign;
@@ -460,7 +460,7 @@ bool AudioFile::Load()
 	fileBuffer = new char[fileBufferSize];
 	memset(fileBuffer, 0, fileBufferSize);
 	
-	// ƒtƒ@ƒCƒ‹‚©‚ç”gŒ`ƒf[ƒ^‚Ì“Ç‚İ‚İ
+	// ãƒ•ã‚¡ã‚¤ãƒ«ã‹ã‚‰æ³¢å½¢ãƒ‡ãƒ¼ã‚¿ã®èª­ã¿è¾¼ã¿
 	size = mmioRead(hmio, (HPSTR)fileBuffer, dataSize);
 	if ( size != dataSize ) {
 		mmioClose( hmio, 0 );
@@ -468,7 +468,7 @@ bool AudioFile::Load()
 	}
 	mmioClose(hmio,0);
 
-	//ƒ‹[ƒv‚ğ“WŠJ‚·‚é
+	//ãƒ«ãƒ¼ãƒ—ã‚’å±•é–‹ã™ã‚‹
 	double	inputSampleRate = pcmWaveFormat.nSamplesPerSec;
 	double	outputSampleRate = inputSampleRate;
 	if (mInstData.loop) {
@@ -484,14 +484,14 @@ bool AudioFile::Load()
 		}
 		dataSize += plusalpha*bytesPerSample;
 		
-		//16ƒTƒ“ƒvƒ‹‹«ŠE‚ÉFIX‚·‚é
+		//16ã‚µãƒ³ãƒ—ãƒ«å¢ƒç•Œã«FIXã™ã‚‹
 		double	adjustment = ( (long long)((end_point-st_point)/16) ) / ((end_point-st_point)/16.0);
 		outputSampleRate *= adjustment;
 		st_point *= adjustment;
 		end_point *= adjustment;
 	}
 
-	//ˆê’Ufloatƒ‚ƒmƒ‰ƒ‹ƒf[ƒ^‚É•ÏŠ·
+	//ä¸€æ—¦floatãƒ¢ãƒãƒ©ãƒ«ãƒ‡ãƒ¼ã‚¿ã«å¤‰æ›
 	int	bytesPerChannel = bytesPerSample / pcmWaveFormat.nChannels;
 	unsigned int	inputPtr = 0;
 	unsigned int	outputPtr = 0;
@@ -515,7 +515,7 @@ bool AudioFile::Load()
 		outputPtr++;
 	}
 
-	//ƒ‹[ƒv’·‚ª16‚Ì”{”‚Å‚È‚¢ê‡‚ÍƒTƒ“ƒvƒŠƒ“ƒOƒŒ[ƒg•ÏŠ·
+	//ãƒ«ãƒ¼ãƒ—é•·ãŒ16ã®å€æ•°ã§ãªã„å ´åˆã¯ã‚µãƒ³ãƒ—ãƒªãƒ³ã‚°ãƒ¬ãƒ¼ãƒˆå¤‰æ›
 	int	outSamples = monoSamples;
 	if ( outputSampleRate == inputSampleRate ) {
 		m_pAudioData = new short[monoSamples];
@@ -530,11 +530,11 @@ bool AudioFile::Load()
 				   m_pAudioData, &outSamples, outputSampleRate);
 	}
 
-	// Œãn––
+	// å¾Œå§‹æœ«
 	delete [] fileBuffer;
 	delete [] monoData;
 
-	//Instƒf[ƒ^‚Ìİ’è
+	//Instãƒ‡ãƒ¼ã‚¿ã®è¨­å®š
 	mInstData.lp			= static_cast<int>(st_point);
 	mInstData.lp_end		= static_cast<int>(end_point);
 	mInstData.srcSamplerate	= outputSampleRate;

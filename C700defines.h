@@ -1,4 +1,4 @@
-/*
+﻿/*
  *  C700defines.h
  *  C700
  *
@@ -56,7 +56,7 @@ enum {
     kParam_vibdepth_15,
     kParam_vibdepth_16,
     
-    //«ƒGƒR[•”
+    //↓エコー部
     kParam_echovol_L,
     kParam_echovol_R,
     kParam_echoFB,
@@ -77,6 +77,8 @@ enum {
     kParam_alwaysDelayNote,
     kParam_voiceAllocMode,
     kParam_fastReleaseAsKeyOff,
+    kParam_gain,                // このインスタンスの音量 [dB]。各ボイスの音量に掛ける（連携の子でも効く）
+    kParam_legacyMonoMode,      // 1: モノモードを以前の動作にする（ノートを覚えず、鳴っている音を離すと止まる）。0: 押さえているノートを覚えて、離したら前のノートに戻る
     
     kNumberOfParameters
 };
@@ -129,7 +131,14 @@ enum
     kControlButtonSetRecordLoopStart,
     kControlButtonSetRecordEnd,
     kControlButtonLoadPlayerCode,
-    kControlButtonRecordSettingExit
+    kControlButtonRecordSettingExit,
+
+    kControlButtonLink,             // 複数インスタンスの連携の On/Off
+    kControlButtonLinkSettings,     // 連携の役割の表示。押すと連携の設定を出す
+
+    kControlOmniMultiSample,        // Omniモードの Multi Sample（Multi Bank A のパラメータ）
+    kControlOmniIncludeInMulti,     // Omniモードで、編集中の音色を Multi Sample に含めるか（バンクが A か）
+    kControlButtonChangeRootKeyOctave // Root Key を 12 ずつ上下させる（実音を 1 オクターブ変える）
 };
 
 enum InstChangeFlag {
@@ -157,6 +166,7 @@ enum InstChangeFlag {
     HAS_PMON            = 1 << 21,
     HAS_NOISEON         = 1 << 22,
     HAS_SR2             = 1 << 23,
+    HAS_MONOLEGATO      = 1 << 24,
 };
 
 static const int kMaximumVoices = 16;
@@ -195,6 +205,7 @@ public:
     bool        isEmphasized;
     bool        sustainMode;
     bool        monoMode;
+    bool        monoLegato;     // モノモードで、前の音が鳴っている間のノートオンをレガートで鳴らす（false ならキーオンし直す）
     bool        portamentoOn;
     bool        pmOn;
     bool        noiseOn;

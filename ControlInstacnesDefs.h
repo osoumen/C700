@@ -1,4 +1,4 @@
-/*
+﻿/*
  *  ControlInstacnesDefs.h
  *  C700
  *
@@ -10,7 +10,7 @@
 #pragma once
 
 #include "C700Properties.h"
-#include "GUIUtils.h"
+#include "ControlInstances.h"
 
 ControlInstances	sCntl[] = {
     {
@@ -941,7 +941,7 @@ ControlInstances	sCntl[] = {
 		'text',	//sig
 		-1,	//id
 		0,	//command
-		84, 45, 58, 11,	//x,y,w,h
+		54, 45, 58, 11,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -1315,7 +1315,7 @@ ControlInstances	sCntl[] = {
 		'text',	//sig
 		-1,	//id
 		0,	//command
-		34, 45, 23, 11,	//x,y,w,h
+		6, 45, 23, 11,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -1793,7 +1793,7 @@ ControlInstances	sCntl[] = {
 		'AUid',	//sig
 		7,	//id
 		0,	//command
-		142, 43, 18, 12,	//x,y,w,h
+		112, 43, 18, 12,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -1912,7 +1912,7 @@ ControlInstances	sCntl[] = {
 		0,	//sig
 		70012,	//id
 		'dkey',	//command
-		81, 153, 29, 14,	//x,y,w,h
+		83, 153, 29, 14,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -2014,7 +2014,7 @@ ControlInstances	sCntl[] = {
 		'user',	//sig
 		64005,	//id
 		0,	//command
-		45, 114, 32, 14,	//x,y,w,h
+		45, 114, 24, 14,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kRightText,	//fontalign
@@ -2031,7 +2031,7 @@ ControlInstances	sCntl[] = {
 		'user',	//sig
 		64004,	//id
 		0,	//command
-		45, 134, 32, 14,	//x,y,w,h
+		45, 134, 24, 14,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kRightText,	//fontalign
@@ -2116,10 +2116,27 @@ ControlInstances	sCntl[] = {
 		'user',	//sig
 		64003,	//id
 		0,	//command
-		45, 154, 32, 14,	//x,y,w,h
+		45, 154, 24, 14,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kRightText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+	{
+		'appl',	//sig
+		'larr',	//kind
+		"",	//title
+		0,	//Value
+		0,	//Minimum
+		0,	//Maximum
+		'user',	//sig
+		kControlButtonChangeRootKeyOctave,	//id
+		0,	//command
+		70, 150, 13, 19,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kCenterText,	//fontalign
 		0,	//style
 		0	//future use
 	},
@@ -2364,6 +2381,23 @@ ControlInstances	sCntl[] = {
     {
 		'airy',	//sig
 		'cbtn',	//kind
+		"Legato",	//title
+		0,	//Value
+		0,	//Minimum
+		1,	//Maximum
+		'user',	//sig
+		kAudioUnitCustomProperty_MonoLegato,	//id
+		0,	//command
+		414, 124, 38, 14,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kCenterText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'airy',	//sig
+		'cbtn',	//kind
 		"Glide",	//title
 		0,	//Value
 		0,	//Minimum
@@ -2371,7 +2405,7 @@ ControlInstances	sCntl[] = {
 		'user',	//sig
 		kAudioUnitCustomProperty_PortamentoOn,	//id
 		0,	//command
-		414, 124, 35, 14,	//x,y,w,h
+		414, 135, 35, 14,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -2388,7 +2422,7 @@ ControlInstances	sCntl[] = {
 		'text',	//sig
 		-1,	//id
 		0,	//command
-		414, 137, 33, 12,	//x,y,w,h
+		414, 150, 22, 12,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kLeftText,	//fontalign
@@ -2405,7 +2439,7 @@ ControlInstances	sCntl[] = {
 		'user',	//sig
 		kAudioUnitCustomProperty_PortamentoRate,	//id
 		0,	//command
-		414, 148, 24, 12,	//x,y,w,h
+		434, 148, 20, 12,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -2643,7 +2677,7 @@ ControlInstances	sCntl[] = {
 		'AUid',	//sig
 		0,	//id
 		0,	//command
-		58, 43, 18, 12,	//x,y,w,h
+		30, 43, 18, 12,	//x,y,w,h
 		"",	//fontname
 		0,	//fontsize
 		kCenterText,	//fontalign
@@ -3069,7 +3103,7 @@ ControlInstances	sCntl[] = {
 		0,	//sig
 		kControlButtonOpenRecordingSettings,	//id
 		0,	//command
-		180, 382, 160, 14,	//x,y,w,h
+		158, 382, 96, 14,	//x,y,w,h
 		"Arial Black",	//fontname
 		9,	//fontsize
 		kCenterText,	//fontalign
@@ -3106,6 +3140,142 @@ ControlInstances	sCntl[] = {
 		381, 19, 32, 11,	//x,y,w,h
 		"Arial Bold",	//fontname
 		13,	//fontsize
+		kCenterText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'appl',	//sig
+		'stxt',	//kind
+		"Gain",	//title
+		0,	//Value
+		0,	//Minimum
+		0,	//Maximum
+		'text',	//sig
+		-1,	//id
+		0,	//command
+		481, 304, 44, 11,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kCenterText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+	{
+		'airy',	//sig
+		'knob',	//kind
+		"knob",	//title
+		0,	//Value
+		-48,	//Minimum
+		6,	//Maximum
+		'AUid',	//sig
+		kParam_gain,	//id
+		0,	//command
+		487, 317, 32, 32,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kCenterText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+	{
+		'airy',	//sig
+		'dtxt',	//kind
+		"Monaco 10 180 248 255 0 2 1 dB",	//title
+		0,	//Value
+		-48,	//Minimum
+		6,	//Maximum
+		'AUid',	//sig
+		1000 + kParam_gain,	//id
+		0,	//command
+		483, 352, 40, 12,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kCenterText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'airy',	//sig
+		'cbtn',	//kind
+		"Multi Sample",	//title
+		0,	//Value
+		0,	//Minimum
+		1,	//Maximum
+		'user',	//sig
+		kControlOmniMultiSample,	//id
+		0,	//command
+		279, 47, 80, 12,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kLeftText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'airy',	//sig
+		'cbtn',	//kind
+		"Include in Multi",	//title
+		0,	//Value
+		0,	//Minimum
+		1,	//Maximum
+		'user',	//sig
+		kControlOmniIncludeInMulti,	//id
+		0,	//command
+		23, 91, 85, 12,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kLeftText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'airy',	//sig
+		'cbtn',	//kind
+		"Omni",	//title
+		0,	//Value
+		0,	//Minimum
+		1,	//Maximum
+		'user',	//sig
+		kAudioUnitCustomProperty_OmniMode,	//id
+		0,	//command
+		142, 43, 40, 12,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kLeftText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'airy',	//sig
+		'cbtn',	//kind
+		"Link",	//title
+		0,	//Value
+		0,	//Minimum
+		1,	//Maximum
+		'user',	//sig
+		kControlButtonLink,	//id
+		0,	//command
+		262, 383, 32, 12,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
+		kLeftText,	//fontalign
+		0,	//style
+		0	//future use
+	},
+    {
+		'VeMa',	//sig
+		'push',	//kind
+		"Off",	//title
+		0,	//Value
+		0,	//Minimum
+		1,	//Maximum
+		0,	//sig
+		kControlButtonLinkSettings,	//id
+		0,	//command
+		296, 382, 56, 14,	//x,y,w,h
+		"",	//fontname
+		0,	//fontsize
 		kCenterText,	//fontalign
 		0,	//style
 		0	//future use

@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  EchoKernel.cpp
  *  C700
  *
@@ -49,7 +49,7 @@ int EchoKernel::GetFxOut()
 	
 	mEchoIndex &= 0x7fff;
 	
-	//ƒfƒBƒŒƒCM†‚ÉFIRƒtƒBƒ‹ƒ^‚ðŠ|‚¯‚Ä‚©‚ço—Í‚É‰ÁŽZ‚·‚é
+	//ãƒ‡ã‚£ãƒ¬ã‚¤ä¿¡å·ã«FIRãƒ•ã‚£ãƒ«ã‚¿ã‚’æŽ›ã‘ã¦ã‹ã‚‰å‡ºåŠ›ã«åŠ ç®—ã™ã‚‹
 	mFIRbuf[mFIRIndex] = mEchoBuffer[mEchoIndex];
 	int i;
 	int sum = 0;
@@ -59,10 +59,10 @@ int EchoKernel::GetFxOut()
 	}
 	sum += mFIRbuf[mFIRIndex] * m_fir_taps[i];
 	sum >>= 7;
-	//mFIRbuf‚Ö‚Ì‘‚«ž‚Ý‚ÍA‰E‚©‚ç¶‚Ö‚Æs‚í‚ê‚é
+	//mFIRbufã¸ã®æ›¸ãè¾¼ã¿ã¯ã€å³ã‹ã‚‰å·¦ã¸ã¨è¡Œã‚ã‚Œã‚‹
 	int output = ( sum * m_echo_vol ) >> 7;
 	
-	//“ü—Í‚ÉƒtƒB[ƒhƒoƒbƒN‚ð‰ÁŽZ‚µ‚½‚à‚Ì‚ðƒoƒbƒtƒ@ƒLƒ…[‚É“ü‚ê‚é
+	//å…¥åŠ›ã«ãƒ•ã‚£ãƒ¼ãƒ‰ãƒãƒƒã‚¯ã‚’åŠ ç®—ã—ãŸã‚‚ã®ã‚’ãƒãƒƒãƒ•ã‚¡ã‚­ãƒ¥ãƒ¼ã«å…¥ã‚Œã‚‹
 	echo += ( sum * m_fb_lev ) >> 7;
 	mEchoBuffer[mEchoIndex++] = echo;
 	if (mEchoIndex >= m_delay_samples) {

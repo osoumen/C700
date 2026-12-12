@@ -1,4 +1,4 @@
-//
+﻿//
 //  DspController.h
 //  C700
 //
@@ -52,6 +52,10 @@ public:
     void init();
     
     bool IsHwAvailable() { return mIsHwAvailable; }
+    // 実機を使うかどうか。false にすると掴んでいる実機を離し、つながっても掴まない（連携の子が親に譲るため）
+    void SetHwEnabled(bool enable);
+    // 実機を使える状態で、まだ掴んでいなければ探し直す（ほかのインスタンスが離したとき）
+    void RetryHw();
     void WriteRam(int addr, const unsigned char *data, int size);
     void WriteRam(int addr, unsigned char data, bool nonRealtime);
     bool WriteDsp(int addr, unsigned char data, bool nonRealtime);
@@ -73,6 +77,7 @@ private:
     static unsigned char dspregAccCode[];
     
     bool                mIsHwAvailable;
+    bool                mHwEnabled;
     bool                mMuteEmulation;
     DspRegFIFO          mEmuFifo;
     DspRegFIFO          mHwFifo;

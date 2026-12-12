@@ -1,4 +1,4 @@
-/*
+Ôªø/*
  *  C700Parameters.cpp
  *  C700
  *
@@ -39,8 +39,12 @@ static const float kDefaultValue_bankDmulti = 0;
 static const float kDefaultValue_alwaysDelayNote = 1;
 static const float kDefaultValue_voiceAllocMode = 0;
 static const float kDefaultValue_fastReleaseAsKeyOff = 1;
+static const float kDefaultValue_gain = 0;
+static const float kMinimumValue_gain = -48;
+static const float kMaximumValue_gain = 6;
+static const float kDefaultValue_legacyMonoMode = 0;
 
-//ÉGÉRÅ[ïî
+//„Ç®„Ç≥„ÉºÈÉ®
 static const float kDefaultValue_echovol_L = 50;
 static const float kDefaultValue_echovol_R = -50;
 static const float kDefaultValue_echoFB = -70;
@@ -181,7 +185,9 @@ const char *C700Parameters::GetParameterName( int id )
         
         "alwaysDelayNote",
         "voiceAllocMode",
-        "fastReleaseAsKeyOff"
+        "fastReleaseAsKeyOff",
+        "Gain",
+        "legacyMonoMode"
 	};
 	return paramName[id];
 }
@@ -247,7 +253,7 @@ const char *C700Parameters::GetParameterName( int id )
 		case kParam_bankDmulti:
 			return 1;
 			
-			//ÉGÉRÅ[
+			//„Ç®„Ç≥„Éº
 		case kParam_mainvol_L:
 			return kMaximumValue_127;
 		case kParam_mainvol_R:
@@ -282,6 +288,10 @@ const char *C700Parameters::GetParameterName( int id )
         case kParam_voiceAllocMode:
             return 1;
         case kParam_fastReleaseAsKeyOff:
+            return 1;
+        case kParam_gain:
+            return kMaximumValue_gain;
+        case kParam_legacyMonoMode:
             return 1;
             
 		default:
@@ -351,7 +361,7 @@ const char *C700Parameters::GetParameterName( int id )
 		case kParam_bankDmulti:
 			return kMinimumValue_0;
 			
-			//ÉGÉRÅ[
+			//„Ç®„Ç≥„Éº
 		case kParam_mainvol_L:
 			return kMinimumValue_n128;
 		case kParam_mainvol_R:
@@ -386,6 +396,10 @@ const char *C700Parameters::GetParameterName( int id )
         case kParam_voiceAllocMode:
             return kMinimumValue_0;
         case kParam_fastReleaseAsKeyOff:
+            return 0;
+        case kParam_gain:
+            return kMinimumValue_gain;
+        case kParam_legacyMonoMode:
             return 0;
             
 		default:
@@ -455,7 +469,7 @@ const char *C700Parameters::GetParameterName( int id )
 		case kParam_bankDmulti:
 			return kDefaultValue_bankDmulti;
 			
-			//ÉGÉRÅ[
+			//„Ç®„Ç≥„Éº
 		case kParam_mainvol_L:
 			return kDefaultValue_mainvol_L;
 		case kParam_mainvol_R:
@@ -491,6 +505,10 @@ const char *C700Parameters::GetParameterName( int id )
             return kDefaultValue_voiceAllocMode;
         case kParam_fastReleaseAsKeyOff:
             return kDefaultValue_fastReleaseAsKeyOff;
+        case kParam_gain:
+            return kDefaultValue_gain;
+        case kParam_legacyMonoMode:
+            return kDefaultValue_legacyMonoMode;
             
 		default:
 			return .0f;

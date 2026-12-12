@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  C700Driver.cpp
  *  C700
  *
@@ -56,20 +56,31 @@ void C700Driver::VoiceStatus::Reset()
 //-----------------------------------------------------------------------------
 C700Driver::C700Driver()
 : MidiDriverBase(8),
+  mRequestedDelayTime(0),
   mSampleRate(44100.0),
-  mVelocityMode( kVelocityMode_Square ),
-  mVPset(NULL)
+  mVPset()
 {
     MutexInit(mREGLOGEvtMtx);
     
-	for ( int i=0; i<NUM_BANKS; i++ ) {
-		mDrumMode[i] = false;
-	}
-	for ( int bnk=0; bnk<NUM_BANKS; bnk++ ) {
-		for ( int i=0; i<128; i++ ) {
-			mKeyMap[bnk][i] = 0;
-		}
-	}
+    for ( int slot=0; slot<kNumLinkSlots; slot++ ) {
+        mVelocityMode[slot] = kVelocityMode_Square;
+        mGain[slot] = 4096;
+        mVibFreq[slot] = 0;
+        mVibDepth[slot] = 0;
+        mVibFreqSet[slot] = false;
+        mVibDepthSet[slot] = false;
+        for ( int i=0; i<NUM_BANKS; i++ ) {
+            mDrumMode[slot][i] = false;
+        }
+        for ( int bnk=0; bnk<NUM_BANKS; bnk++ ) {
+            for ( int i=0; i<128; i++ ) {
+                mKeyMap[slot][bnk][i] = 0;
+            }
+        }
+        for ( int i=0; i<128; i++ ) {
+            mSrcnMap[slot][i] = i;
+        }
+    }
 	//Initialize
     mVoiceLimit = 8;
     mIsAccurateMode = false;
@@ -78,7 +89,7 @@ C700Driver::C700Driver()
     mEventDelayClocks = 8192;   // 8ms
     SetNoteOffIntervalCycles(calcEventDelaySamples());
     
-	for (int i=0; i<16; i++) {
+	for (int i=0; i<kNumDriverChannels; i++) {
         mCCChangeFlg[i] = 0;
         mPortaStartPitch[i] = 0;
         mChPortaTc[i] = 1.0f;
@@ -162,8 +173,27 @@ void C700Driver::handleAllNotesOff()
 }
 
 //-----------------------------------------------------------------------------
+void C700Driver::handleAllNotesOffInSlot(int slot)
+{
+    // æ ã®ãƒãƒ£ãƒ³ãƒãƒ«ã®ãƒœã‚¤ã‚¹ã ã‘ã‚’ã‚­ãƒ¼ã‚ªãƒ•ã™ã‚‹ï¼ˆhandleAllNotesOff ã®æ ã”ã¨ç‰ˆï¼‰
+    for ( int v=0; v<kMaximumVoices; v++ ) {
+        if (LinkSlotOfChannel(GetVoiceMidiCh(v)) == slot) {
+            mKeyOffFlag |= 1 << v;
+            mKeyOnFlag &= ~(1 << v);
+        }
+    }
+}
+
+//-----------------------------------------------------------------------------
 void C700Driver::handleAllSoundOff(int ch)
 {
+    // CC120: ãã®ãƒãƒ£ãƒ³ãƒãƒ«ã®ãƒœã‚¤ã‚¹ã‚’æ­¢ã‚ã‚‹ï¼ˆReleaseAllVoices ã¯ãƒœã‚¤ã‚¹ã®ç®¡ç†ã‹ã‚‰å¤–ã™ã ã‘ã§ã€éŸ³ã¯æ­¢ã‚ãªã„ï¼‰ã€‚
+    // ReleaseAllVoices ã®ã‚ã¨ã§ã‚‚ãƒœã‚¤ã‚¹ã® MIDI ãƒãƒ£ãƒ³ãƒãƒ«ã¯æ®‹ã£ã¦ã„ã‚‹
+    for (int v=0; v<kMaximumVoices; v++) {
+        if (mVoiceManager.GetVoiceMidiCh(v) == ch) {
+            mKeyOffFlag |= 1 << v;
+        }
+    }
 	mDSP.ResetEcho();
 }
 
@@ -171,17 +201,18 @@ void C700Driver::handleAllSoundOff(int ch)
 void C700Driver::handleResetAllControllers(int ch)
 {
     mCCChangeFlg[ch] = 0;
-    mChannnelInst[ch] = mVPset[mChStat[ch].prog];
+    mChannnelInst[ch] = slotVPset(ch)[mChStat[ch].prog];
 }
 
 //-----------------------------------------------------------------------------
 void C700Driver::handleProgramChange( int ch, int value )
 {
-    if (mVPset) {
+    if (mVPset[0]) {
+        const InstParams *vps = slotVPset(ch);
         mCCChangeFlg[ch] = 0;
-        mChannnelInst[ch] = mVPset[value];
+        mChannnelInst[ch] = vps[value];
         
-        handleControlChange(ch, 5, mVPset[value].portamentoRate);
+        handleControlChange(ch, 5, vps[value].portamentoRate);
     }
 }
 
@@ -217,11 +248,20 @@ void C700Driver::SetVoiceLimit( int value )
 }
 
 //-----------------------------------------------------------------------------
-void C700Driver::SetPBRange( float value )
+void C700Driver::SetPBRange( float value, int slot )
 {
-    for (int i=0; i<16; i++) {
-        mChStat[i].pbRange = (int)value;
+    for (int i=0; i<kChannelsPerSlot; i++) {
+        mChStat[slot * kChannelsPerSlot + i].pbRange = (int)value;
     }
+}
+
+//-----------------------------------------------------------------------------
+void C700Driver::SetGain( float db, int slot )
+{
+    if (slot < 0 || slot >= kNumLinkSlots) {
+        return;
+    }
+    mGain[slot] = (db == 0) ? 4096 : (int)lround(4096.0 * pow(10.0, db / 20.0));
 }
 
 //-----------------------------------------------------------------------------
@@ -274,36 +314,47 @@ void C700Driver::SetFastReleaseAsKeyOff( bool value )
 }
 
 //-----------------------------------------------------------------------------
-void C700Driver::SetMultiMode( int bank, bool value )
+void C700Driver::SetMultiMode( int bank, bool value, int slot )
 {
-	mDrumMode[bank] = value;
+	mDrumMode[slot][bank] = value;
 }
 
 //-----------------------------------------------------------------------------
-bool C700Driver::GetMultiMode( int bank ) const
+bool C700Driver::GetMultiMode( int bank, int slot ) const
 {
-	return mDrumMode[bank];
+	return mDrumMode[slot][bank];
 }
 
 //-----------------------------------------------------------------------------
-void C700Driver::SetVelocityMode( velocity_mode value )
+void C700Driver::SetVelocityMode( velocity_mode value, int slot )
 {
-	mVelocityMode = value;
+	mVelocityMode[slot] = value;
 }
 
 //-----------------------------------------------------------------------------
+// ch ãŒ -1 ãªã‚‰æ  0ï¼ˆé€£æºã—ã¦ã„ãªã‘ã‚Œã°å…¨ãƒãƒ£ãƒ³ãƒãƒ«ï¼‰ã€‚ch ã®æ ã®ãƒœã‚¤ã‚¹ã«è¨­å®šã—ã€ãã®æ ã®å€¤ã¨ã—ã¦è¦šãˆã‚‹
 void C700Driver::SetVibFreq( int ch, float value )
 {
+    const int slot = ch < 0 ? 0 : LinkSlotOfChannel(ch);
+    mVibFreq[slot] = value;
+    mVibFreqSet[slot] = true;
     for (int i=0; i<kMaximumVoices; i++) {
-        mVoiceStat[i].lfo.SetVibFreq(value);
+        if (LinkSlotOfChannel(GetVoiceMidiCh(i)) == slot) {
+            mVoiceStat[i].lfo.SetVibFreq(value);
+        }
     }
 }
 
 //-----------------------------------------------------------------------------
 void C700Driver::SetVibDepth( int ch, float value )
 {
+    const int slot = ch < 0 ? 0 : LinkSlotOfChannel(ch);
+    mVibDepth[slot] = value;
+    mVibDepthSet[slot] = true;
     for (int i=0; i<kMaximumVoices; i++) {
-        mVoiceStat[i].lfo.SetVibDepth(value);
+        if (LinkSlotOfChannel(GetVoiceMidiCh(i)) == slot) {
+            mVoiceStat[i].lfo.SetVibDepth(value);
+        }
     }
 }
 
@@ -340,7 +391,25 @@ void C700Driver::SetFeedBackLevel( int value )
 //-----------------------------------------------------------------------------
 void C700Driver::SetDelayTime( int value )
 {
-    mDSP.SetDelayTime(value);
+    mRequestedDelayTime = value;
+    applyDelayTime();
+}
+
+//-----------------------------------------------------------------------------
+void C700Driver::applyDelayTime()
+{
+    // ã‚¨ã‚³ãƒ¼é ˜åŸŸã¯ ESA=0x0600 ã‹ã‚‰ä¸Šã« Delay Time x 2KBã€æ³¢å½¢é ˜åŸŸã¯ RAM ã®ä¸Šç«¯ï¼ˆBRR_ENDADDRï¼‰ã‹ã‚‰ä¸‹ã«ç½®ã‹ã‚Œã‚‹ã€‚
+    // åˆè¨ˆãŒ BRR_STARTADDRï½BRR_ENDADDR ã‚’è¶…ãˆã‚‹ã¨ã‚¨ã‚³ãƒ¼ãŒæ³¢å½¢ã‚’å£Šã™ã®ã§ã€DSP ã«è¨­å®šã™ã‚‹ Delay Time ã‚’
+    // é‡ãªã‚‰ãªã„é•·ã•ã¾ã§ç¸®ã‚ã‚‹ã€‚è¨­å®šå€¤ï¼ˆãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ã€è¡¨ç¤ºï¼‰ã¯å¤‰ãˆãªã„ã€‚æ³¢å½¢ãŒæ¸›ã‚Œã°è¨­å®šå€¤ã«æˆ»ã‚‹
+    int maxDelay = (BRR_ENDADDR - BRR_STARTADDR - mMemManager.GetTotalSize()) / 2048;
+    if (maxDelay < 0) {
+        maxDelay = 0;
+    }
+    int delay = mRequestedDelayTime;
+    if (delay > maxDelay) {
+        delay = maxDelay;
+    }
+    mDSP.SetDelayTime(delay);
 }
 
 //-----------------------------------------------------------------------------
@@ -355,6 +424,7 @@ void C700Driver::SetBrrSample( int srcn, const unsigned char *data, int size, in
     mDSP.SetDir(mMemManager.GetDirAddr() >> 8);
     mMemManager.WriteData(srcn, data, size, loopPoint);
     mMemManager.UpdateMem(&mDSP);
+    applyDelayTime();   // æ³¢å½¢ã®åˆè¨ˆãŒå¤‰ã‚ã£ãŸã®ã§ã€ã‚¨ã‚³ãƒ¼é ˜åŸŸã¨é‡ãªã‚‰ãªã„ã‹ç¢ºã‹ã‚ç›´ã™
 }
 
 //-----------------------------------------------------------------------------
@@ -363,25 +433,28 @@ void C700Driver::DelBrrSample( int srcn )
     mDSP.SetDir(mMemManager.GetDirAddr() >> 8);
     mMemManager.DeleteData(srcn);
     mMemManager.UpdateMem(&mDSP);
+    applyDelayTime();   // æ³¢å½¢ãŒæ¸›ã£ãŸã®ã§ã€ç¸®ã‚ã¦ã„ãŸ Delay Time ã‚’æˆ»ã›ã‚‹ã‹ç¢ºã‹ã‚ç›´ã™
 }
 
 //-----------------------------------------------------------------------------
 void C700Driver::UpdateLoopPoint( int prog )
 {
-    mMemManager.ChangeLoopPoint(prog, mVPset[prog].lp, &mDSP);
+    mMemManager.ChangeLoopPoint(mSrcnMap[0][prog], mVPset[0][prog].lp, &mDSP);
 }
 
 //-----------------------------------------------------------------------------
 void C700Driver::UpdateLoopFlag( int prog )
 {
-    if (mMemManager.HasData(prog)) {
-        // ÅŒã‚ÌƒoƒCƒg‚¾‚¯‘‚«Š·‚¦‚é
-        mMemManager.ChangeLoopFlag(prog, mVPset[prog].isLoop(), &mDSP);
+    const int srcn = mSrcnMap[0][prog];
+    if (mMemManager.HasData(srcn)) {
+        // æœ€å¾Œã®ãƒã‚¤ãƒˆã ã‘æ›¸ãæ›ãˆã‚‹
+        mMemManager.ChangeLoopFlag(srcn, mVPset[0][prog].isLoop(), &mDSP);
     }
     else {
         mDSP.SetDir(mMemManager.GetDirAddr() >> 8);
-        mMemManager.WriteData(prog, mVPset[prog].brrData(), mVPset[prog].brrSize(), mVPset[prog].lp);
+        mMemManager.WriteData(srcn, mVPset[0][prog].brrData(), mVPset[0][prog].brrSize(), mVPset[0][prog].lp);
         mMemManager.UpdateMem(&mDSP);
+        applyDelayTime();
     }
 }
 
@@ -395,13 +468,13 @@ void C700Driver::SetSampleRate( double samplerate )
 //-----------------------------------------------------------------------------
 void C700Driver::UpdatePortamentoTime( int prog )
 {
-    if (mVPset == NULL) {
+    if (mVPset[0] == NULL) {
         return;
     }
     
     for (int i=0; i<16; i++) {
         if (mChStat[i].prog == prog) {
-            handleControlChange(i, 5, mVPset[prog].portamentoRate);
+            handleControlChange(i, 5, mVPset[0][prog].portamentoRate);
         }
     }
 }
@@ -430,9 +503,13 @@ void C700Driver::changeMonoMode( int ch, bool on )
 //-----------------------------------------------------------------------------
 bool C700Driver::isPatchLoaded(int ch, int note)
 {
-    const InstParams  *pgVP = &mVPset[mChStat[ch].prog];
-    if (mDrumMode[pgVP->bank]) {
-        return getMappedVP(pgVP->bank, note)->hasBrrData();
+    const int slot = LinkSlotOfChannel(ch);
+    if (mVPset[slot] == NULL) {
+        return false;
+    }
+    const InstParams  *pgVP = &mVPset[slot][mChStat[ch].prog];
+    if (mDrumMode[slot][pgVP->bank]) {
+        return getMappedVP(slot, pgVP->bank, note)->hasBrrData();
     }
     else {
         return pgVP->hasBrrData();
@@ -442,9 +519,10 @@ bool C700Driver::isPatchLoaded(int ch, int note)
 //-----------------------------------------------------------------------------
 InstParams C700Driver::getChannelVP(int ch, int note)
 {
-    const InstParams  *pgVP = &mVPset[mChStat[ch].prog];
-    if (mDrumMode[pgVP->bank]) {
-        return *(getMappedVP(pgVP->bank, note));
+    const int slot = mVPset[LinkSlotOfChannel(ch)] ? LinkSlotOfChannel(ch) : 0;
+    const InstParams  *pgVP = &mVPset[slot][mChStat[ch].prog];
+    if (mDrumMode[slot][pgVP->bank]) {
+        return *(getMappedVP(slot, pgVP->bank, note));
     }
     else {
         InstParams  mergedVP;
@@ -478,7 +556,7 @@ InstParams C700Driver::getChannelVP(int ch, int note)
 //-----------------------------------------------------------------------------
 void C700Driver::handleVolumeChange( int ch, int value )
 {
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (GetVoiceMidiCh(i) == ch) {
             mVoiceStat[i].volume = mChStat[ch].volume;
@@ -489,7 +567,7 @@ void C700Driver::handleVolumeChange( int ch, int value )
 //-----------------------------------------------------------------------------
 void C700Driver::handleExpressionChange( int ch, int value )
 {
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (GetVoiceMidiCh(i) == ch) {
             mVoiceStat[i].expression = mChStat[ch].expression;
@@ -500,7 +578,7 @@ void C700Driver::handleExpressionChange( int ch, int value )
 //-----------------------------------------------------------------------------
 void C700Driver::handlePanpotChange( int ch, int value )
 {
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (GetVoiceMidiCh(i) == ch) {
             mVoiceStat[i].pan = mChStat[ch].pan;
@@ -523,7 +601,7 @@ void C700Driver::handlePortaTimeChange( int ch, int ccValue, float centPerMilis 
     
     float portaTc = powf(2.0f, centPerMilis / 1200);
     mChPortaTc[ch] = portaTc;
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (GetVoiceMidiCh(i) == ch) {
             mVoiceStat[i].porta.SetTc(portaTc);
@@ -565,7 +643,7 @@ void C700Driver::changeChAR(int ch, int ar)
 {
     mChannnelInst[ch].ar = ar & 0x0f;
     mCCChangeFlg[ch] |= HAS_AR;
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (GetVoiceMidiCh(i) == ch) {
             mDSP.SetAR(i, mChannnelInst[ch].ar);
@@ -578,7 +656,7 @@ void C700Driver::changeChDR(int ch, int dr)
 {
     mChannnelInst[ch].dr = dr & 0x07;
     mCCChangeFlg[ch] |= HAS_DR;
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (GetVoiceMidiCh(i) == ch) {
             mDSP.SetDR(i, mChannnelInst[ch].dr);
@@ -591,7 +669,7 @@ void C700Driver::changeChSL(int ch, int sl)
 {
     mChannnelInst[ch].sl = sl & 0x07;
     mCCChangeFlg[ch] |= HAS_SL;
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (GetVoiceMidiCh(i) == ch) {
             mDSP.SetSL(i, mChannnelInst[ch].sl);
@@ -604,7 +682,7 @@ void C700Driver::changeChSR1(int ch, int sr)
 {
     mChannnelInst[ch].sr1 = sr & 0x1f;
     mCCChangeFlg[ch] |= HAS_SR1;
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (IsKeyOnVoice(i)) {
             if (GetVoiceMidiCh(i) == ch) {
@@ -619,7 +697,7 @@ void C700Driver::changeChSR2(int ch, int sr)
 {
     mChannnelInst[ch].sr2 = sr & 0x1f;
     mCCChangeFlg[ch] |= HAS_SR2;
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (!IsKeyOnVoice(i)) {
             if (GetVoiceMidiCh(i) == ch) {
@@ -635,7 +713,7 @@ void C700Driver::changeChVolL(int ch, int voll)
 {
     mChannnelInst[ch].volL = voll;
     mCCChangeFlg[ch] |= HAS_VOLL;
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (GetVoiceMidiCh(i) == ch) {
             mVoiceStat[i].vol_l = mChannnelInst[ch].volL;
@@ -648,7 +726,7 @@ void C700Driver::changeChVolR(int ch, int volr)
 {
     mChannnelInst[ch].volR = volr;
     mCCChangeFlg[ch] |= HAS_VOLR;
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (GetVoiceMidiCh(i) == ch) {
             mVoiceStat[i].vol_r = mChannnelInst[ch].volR;
@@ -661,7 +739,7 @@ void C700Driver::changeChEcho(int ch, int echo)
 {
     mChannnelInst[ch].echo = echo ? true:false;
     mCCChangeFlg[ch] |= HAS_ECHO;
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (GetVoiceMidiCh(i) == ch) {
             mDSP.SetEchoOn(i, mChannnelInst[ch].echo);
@@ -674,7 +752,7 @@ void C700Driver::changeChPMON(int ch, int pmon)
 {
     mChannnelInst[ch].pmOn = pmon ? true:false;
     mCCChangeFlg[ch] |= HAS_PMON;
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (GetVoiceMidiCh(i) == ch) {
             mDSP.SetPMOn(i, mChannnelInst[ch].pmOn);
@@ -687,7 +765,7 @@ void C700Driver::changeChNON(int ch, int non)
 {
     mChannnelInst[ch].noiseOn = non ? true:false;
     mCCChangeFlg[ch] |= HAS_NOISEON;
-    // ”­‰¹’†‚Ìƒ{ƒCƒX‚É”½‰f
+    // ç™ºéŸ³ä¸­ã®ãƒœã‚¤ã‚¹ã«åæ˜ 
     for (int i=0; i<kMaximumVoices; i++) {
         if (GetVoiceMidiCh(i) == ch) {
             mDSP.SetNoiseOn(i, mChannnelInst[ch].noiseOn);
@@ -748,6 +826,12 @@ bool C700Driver::isMonoMode(int ch, int note)
 }
 
 //-----------------------------------------------------------------------------
+bool C700Driver::isMonoLegato(int ch, int note)
+{
+    return getChannelVP(ch, note).monoLegato;
+}
+
+//-----------------------------------------------------------------------------
 bool C700Driver::handleNoteOnFirst( uint8_t vo, uint8_t midiCh, uint8_t note, uint8_t velo, bool isLegato, int killedMidiCh )
 {
     if (!isLegato) {
@@ -755,7 +839,7 @@ bool C700Driver::handleNoteOnFirst( uint8_t vo, uint8_t midiCh, uint8_t note, ui
             mKeyOffFlag |= 1 << vo;
         }
         
-        InstParams		vp = getChannelVP(midiCh & 0x0f, note);
+        InstParams		vp = getChannelVP(midiCh, note);
         mDSP.SetARDR(vo, vp.ar, vp.dr);
         mDSP.SetSLSR(vo, vp.sl, vp.sr1);
         
@@ -772,7 +856,7 @@ bool C700Driver::handleNoteOnDelayed(uint8_t v, uint8_t midiCh, uint8_t note, ui
 {
     InstParams		vp = getChannelVP(midiCh, note);
     
-	// ’†Sü”g”‚ÌZo
+	// ä¸­å¿ƒå‘¨æ³¢æ•°ã®ç®—å‡º
     int targetPitch = pow(2., (note - vp.basekey) / 12.)/INTERNAL_CLOCK*vp.rate*4096 + 0.5;
     mVoiceStat[v].porta.SetTargetPicth(targetPitch);
     
@@ -786,11 +870,13 @@ bool C700Driver::handleNoteOnDelayed(uint8_t v, uint8_t midiCh, uint8_t note, ui
     mVoiceStat[v].porta.SetTc(mChPortaTc[midiCh]);
     
     if (!isLegato) {
-        //ƒxƒƒVƒeƒB‚Ìæ“¾
-        if ( mVelocityMode == kVelocityMode_Square ) {
+        const int slot = LinkSlotOfChannel(midiCh);   // è¤‡æ•°ã‚¤ãƒ³ã‚¹ã‚¿ãƒ³ã‚¹ã®é€£æºã®æ 
+        
+        //ãƒ™ãƒ­ã‚·ãƒ†ã‚£ã®å–å¾—
+        if ( mVelocityMode[slot] == kVelocityMode_Square ) {
             mVoiceStat[v].velo = VOLUME_CURB[velo];
         }
-        else if ( mVelocityMode == kVelocityMode_Linear ) {
+        else if ( mVelocityMode[slot] == kVelocityMode_Linear ) {
             mVoiceStat[v].velo = velo << 4;
         }
         else {
@@ -801,6 +887,9 @@ bool C700Driver::handleNoteOnDelayed(uint8_t v, uint8_t midiCh, uint8_t note, ui
         mVoiceStat[v].expression = mChStat[midiCh].expression;
         mVoiceStat[v].pan = mChStat[midiCh].pan;
         mVoiceStat[v].pb = calcPBValue( midiCh, mChStat[midiCh].pitchBend, targetPitch );
+        // Vib.Rate ã¨æ·±ã•ã¯ãƒãƒ£ãƒ³ãƒãƒ«ã®æ ã®ã‚‚ã®ï¼ˆé€£æºã—ã¦ã„ãªã‘ã‚Œã°å…¨ãƒœã‚¤ã‚¹ã«è¨­å®šæ¸ˆã¿ã®å€¤ã¨åŒã˜ï¼‰
+        if (mVibFreqSet[slot]) mVoiceStat[v].lfo.SetVibFreq(mVibFreq[slot]);
+        if (mVibDepthSet[slot]) mVoiceStat[v].lfo.SetVibDepth(mVibDepth[slot]);
         mVoiceStat[v].lfo.SetVibSens(mChStat[midiCh].vibDepth);
         mVoiceStat[v].reg_pmod = mChStat[midiCh].vibDepth>0 ? true:false;
         mVoiceStat[v].lfo.ResetPhase();
@@ -808,13 +897,13 @@ bool C700Driver::handleNoteOnDelayed(uint8_t v, uint8_t midiCh, uint8_t note, ui
         mVoiceStat[v].vol_r=vp.volR;
         mVoiceStat[v].non=vp.noiseOn;
 
-        // ”gŒ`”Ô†‚ğw’è‚·‚é
+        // æ³¢å½¢ç•ªå·ã‚’æŒ‡å®šã™ã‚‹
         int     srcn;
-        if (mDrumMode[vp.bank]) {
-            srcn = GetKeyMap(vp.bank, note);
+        if (mDrumMode[slot][vp.bank]) {
+            srcn = mSrcnMap[slot][GetKeyMap(vp.bank, note, slot)];
         }
         else {
-            srcn = mChStat[midiCh].prog;
+            srcn = mSrcnMap[slot][mChStat[midiCh].prog];
         }
         mVoiceStat[v].srcn = srcn;
         mDSP.SetSrcn(v, srcn);
@@ -826,12 +915,12 @@ bool C700Driver::handleNoteOnDelayed(uint8_t v, uint8_t midiCh, uint8_t note, ui
             mEchoOnFlag |= 1 << v;
         }
         
-        // PMON‚ğİ’è
+        // PMONã‚’è¨­å®š
         if (vp.pmOn) {
             mPMOnFlag |= 1 << v;
         }
         
-        // NON‚ğİ’è
+        // NONã‚’è¨­å®š
         if (vp.noiseOn) {
             mNoiseOnFlag |= 1 << v;
         }
@@ -839,13 +928,13 @@ bool C700Driver::handleNoteOnDelayed(uint8_t v, uint8_t midiCh, uint8_t note, ui
         mDSP.SetARDR(v, vp.ar, vp.dr);
         mDSP.SetSLSR(v, vp.sl, vp.sr1);
         
-        // ƒL[ƒIƒ“
+        // ã‚­ãƒ¼ã‚ªãƒ³
         mKeyOnFlag |= 1 << v;
         
-        // ‹­§ƒsƒbƒ`‚ªÄŒvZ
+        // å¼·åˆ¶ãƒ”ãƒƒãƒãŒå†è¨ˆç®—
         mPitchCount[v] = 0;
         
-        // ƒL[ƒIƒ“‚³‚ê‚½ê‡‚Ítrue‚ğ•Ô‚·
+        // ã‚­ãƒ¼ã‚ªãƒ³ã•ã‚ŒãŸå ´åˆã¯trueã‚’è¿”ã™
         return true;
     }
     return false;
@@ -857,12 +946,12 @@ void C700Driver::handleNoteOff( const MIDIEvt *evt, int vo )
 {
     InstParams		vp = getChannelVP(evt->ch, evt->data1);
     if (vp.sustainMode && (vp.sr2 != 31 || !mFastReleaseAsKeyOff)) {
-        //ƒL[ƒIƒt‚³‚¹‚¸‚Ésr‚ğ•ÏX‚·‚é
+        //ã‚­ãƒ¼ã‚ªãƒ•ã•ã›ãšã«srã‚’å¤‰æ›´ã™ã‚‹
         mDSP.SetDR(vo, 7);
         mDSP.SetSR(vo, vp.sr2);
     }
     else {
-        // ƒL[ƒIƒt
+        // ã‚­ãƒ¼ã‚ªãƒ•
         mKeyOffFlag |= 1 << vo;
     }
 }
@@ -892,12 +981,12 @@ void C700Driver::handleControlChange( int ch, int controlNum, int value )
 {
     switch (controlNum) {
         case 56:
-            // ƒ`ƒƒƒ“ƒlƒ‹ ƒvƒ‰ƒCƒIƒŠƒeƒB
+            // ãƒãƒ£ãƒ³ãƒãƒ« ãƒ—ãƒ©ã‚¤ã‚ªãƒªãƒ†ã‚£
             changeChPriority(ch, value);
             break;
             
         case 57:
-            // ƒŠƒŠ[ƒX ƒvƒ‰ƒCƒIƒŠƒeƒB
+            // ãƒªãƒªãƒ¼ã‚¹ ãƒ—ãƒ©ã‚¤ã‚ªãƒªãƒ†ã‚£
             changeReleasePriority(ch, value);
             break;
             
@@ -927,12 +1016,12 @@ void C700Driver::handleControlChange( int ch, int controlNum, int value )
             break;
             
         case 76:
-            // ƒrƒuƒ‰[ƒgEƒŒ[ƒg
+            // ãƒ“ãƒ–ãƒ©ãƒ¼ãƒˆãƒ»ãƒ¬ãƒ¼ãƒˆ
             SetVibFreq(ch, (35.0f * value) / 127);
             break;
             
         case 77:
-            // ƒrƒuƒ‰[ƒgEƒfƒvƒX
+            // ãƒ“ãƒ–ãƒ©ãƒ¼ãƒˆãƒ»ãƒ‡ãƒ—ã‚¹
             SetVibDepth(ch, (15.0f * value) / 127);
             break;
             
@@ -962,7 +1051,7 @@ void C700Driver::handleControlChange( int ch, int controlNum, int value )
             break;
             
         default:
-            // ƒTƒuƒNƒ‰ƒX‚Ìˆ—‚ğ—Dæ‚·‚é
+            // ã‚µãƒ–ã‚¯ãƒ©ã‚¹ã®å‡¦ç†ã‚’å„ªå…ˆã™ã‚‹
             MidiDriverBase::handleControlChange(ch, controlNum, value);
             break;
     }
@@ -971,7 +1060,7 @@ void C700Driver::handleControlChange( int ch, int controlNum, int value )
 //-----------------------------------------------------------------------------
 void C700Driver::doPreMidiEvents()
 {
-    // REGLOGƒCƒxƒ“ƒg‚Ìˆ—
+    // REGLOGã‚¤ãƒ™ãƒ³ãƒˆã®å‡¦ç†
     MutexLock(mREGLOGEvtMtx);
     if ( mREGLOGEvt.size() != 0 ) {
         std::list<RegLogEvt>::iterator	it = mREGLOGEvt.begin();
@@ -995,7 +1084,7 @@ void C700Driver::doPreMidiEvents()
 void C700Driver::doPostMidiEvents()
 {
     while (mPortamentCount >= 0) {
-        // ƒ|ƒ‹ƒ^ƒƒ“ƒgˆ—
+        // ãƒãƒ«ã‚¿ãƒ¡ãƒ³ãƒˆå‡¦ç†
         for (int v=0; v<GetVoiceLimit(); v++) {
             if (IsKeyOnVoice(v)) {
                 mVoiceStat[v].pitch = mPortaStartPitch[GetVoiceMidiCh(v)] = mVoiceStat[v].porta.Update(mVoiceStat[v].pitch);
@@ -1011,13 +1100,13 @@ void C700Driver::doPostMidiEvents()
     }
     
     for ( int v=0; v<kMaximumVoices; v++ ) {
-        //ƒsƒbƒ`‚ÌZo
+        //ãƒ”ãƒƒãƒã®ç®—å‡º
         if (mPitchCount[v] >= 0) {
             if (mVoiceStat[v].non) {
                 int midiCh = GetVoiceMidiCh(v);
                 int pb = (int)(mChStat[midiCh].pbRange * (mChStat[midiCh].pitchBend / 8192.0) + 0.5f);
-                int noiseFreq = (mChStat[midiCh].lastNote+pb+4) % 32;  // 60=0‚É
-                // ƒmƒCƒYü”g”‚ğİ’è‚·‚é
+                int noiseFreq = (mChStat[midiCh].lastNote+pb+4) % 32;  // 60=0ã«
+                // ãƒã‚¤ã‚ºå‘¨æ³¢æ•°ã‚’è¨­å®šã™ã‚‹
                 mDSP.SetNoiseFreq(noiseFreq);
             }
             else {
@@ -1037,22 +1126,31 @@ void C700Driver::doPostMidiEvents()
             mPitchCount[v] = -PITCH_CYCLE_SAMPLES;
         }
         
-        // ƒpƒ“‚Ìƒ{ƒŠƒ…[ƒ€’l‚Ö‚Ì”½‰f
+        // ãƒ‘ãƒ³ã®ãƒœãƒªãƒ¥ãƒ¼ãƒ å€¤ã¸ã®åæ˜ 
         int volL = mVoiceStat[v].vol_l;
         int volR = mVoiceStat[v].vol_r;
         calcPanVolume(mVoiceStat[v].pan, &volL, &volR);
         
-        // ƒxƒƒVƒeƒB‚Ì”½‰f
+        // ãƒ™ãƒ­ã‚·ãƒ†ã‚£ã®åæ˜ 
         volL = ( volL * mVoiceStat[v].velo ) >> 11;
         volR = ( volR * mVoiceStat[v].velo ) >> 11;
         
-        // ƒ{ƒŠƒ…[ƒ€’l‚Ì”½‰f
+        // ãƒœãƒªãƒ¥ãƒ¼ãƒ å€¤ã®åæ˜ 
         volL = ( volL * VOLUME_CURB[ mVoiceStat[v].volume ] ) / 0x7ff;
         volR = ( volR * VOLUME_CURB[ mVoiceStat[v].volume ] ) / 0x7ff;
         
-        // ƒGƒNƒXƒvƒŒƒbƒVƒ‡ƒ“‚Ì”½‰f
+        // ã‚¨ã‚¯ã‚¹ãƒ—ãƒ¬ãƒƒã‚·ãƒ§ãƒ³ã®åæ˜ 
         volL = ( volL * VOLUME_CURB[ mVoiceStat[v].expression ] ) / 0x7ff;
         volR = ( volR * VOLUME_CURB[ mVoiceStat[v].expression ] ) / 0x7ff;
+        
+        // ã‚¤ãƒ³ã‚¹ã‚¿ãƒ³ã‚¹ï¼ˆé€£æºã®æ ï¼‰ã®éŸ³é‡ã®åæ˜ ã€‚0dB ãªã‚‰ä»Šã¾ã§ã¨åŒã˜å€¤ã®ã¾ã¾
+        const int gain = mGain[LinkSlotOfChannel(GetVoiceMidiCh(v))];
+        if (gain != 4096) {
+            volL = ( volL * gain ) / 4096;
+            volR = ( volR * gain ) / 4096;
+            volL = volL > 127 ? 127 : (volL < -128 ? -128 : volL);
+            volR = volR > 127 ? 127 : (volR < -128 ? -128 : volR);
+        }
         
         mDSP.SetVol_L(v, volL);
         mDSP.SetVol_R(v, volR);
@@ -1088,7 +1186,7 @@ void C700Driver::doPostMidiEvents()
 //-----------------------------------------------------------------------------
 void C700Driver::Process( unsigned int frames, float *output[2] )
 {
-	int		procstep = (INTERNAL_CLOCK*CYCLES_PER_SAMPLE) / mSampleRate;    // CYCLES_PER_SAMPLE=1.0 ‚Æ‚µ‚½ŒÅ’è¬”
+	int		procstep = (INTERNAL_CLOCK*CYCLES_PER_SAMPLE) / mSampleRate;    // CYCLES_PER_SAMPLE=1.0 ã¨ã—ãŸå›ºå®šå°æ•°
 	
     mDSP.BeginFrameProcess((double)frames / mSampleRate);
     
@@ -1101,7 +1199,7 @@ void C700Driver::Process( unsigned int frames, float *output[2] )
             doPostMidiEvents();
 		}
 		//--
-		//16pointSinc•âŠÔ
+		//16pointSincè£œé–“
 		for ( int ch=0; ch<2; ch++ ) {
 			int inputFrac = mProcessFrac+CYCLES_PER_SAMPLE;
 			int tabidx1 = ( inputFrac/1764 ) << 4;
@@ -1132,25 +1230,26 @@ void C700Driver::Process( unsigned int frames, float *output[2] )
 }
 
 //-----------------------------------------------------------------------------
-void C700Driver::RefreshKeyMap(void)
+void C700Driver::RefreshKeyMap(int slot)
 {
-	if ( mVPset ) {
+    const InstParams *vps = mVPset[slot];
+	if ( vps ) {
 		bool	initialized[NUM_BANKS];
 		for (int i=0; i<NUM_BANKS; i++ ) {
 			initialized[i] = false;
 		}
 		
 		for (int prg=0; prg<128; prg++) {
-			if (mVPset[prg].hasBrrData()) {
-				if ( !initialized[mVPset[prg].bank] ) {
-					// ˆê”ÔÅ‰‚ÌƒvƒƒOƒ‰ƒ€‚Å‰Šú‰»‚·‚é‚±‚Æ‚ÅA–¢g—pƒpƒbƒ`‚ª0‚É‚È‚ç‚È‚¢‚æ‚¤‚É‚·‚é
+			if (vps[prg].hasBrrData()) {
+				if ( !initialized[vps[prg].bank] ) {
+					// ä¸€ç•ªæœ€åˆã®ãƒ—ãƒ­ã‚°ãƒ©ãƒ ã§åˆæœŸåŒ–ã™ã‚‹ã“ã¨ã§ã€æœªä½¿ç”¨ãƒ‘ãƒƒãƒãŒ0ã«ãªã‚‰ãªã„ã‚ˆã†ã«ã™ã‚‹
 					for (int i=0; i<128; i++) {
-						mKeyMap[mVPset[prg].bank][i]=prg;
+						mKeyMap[slot][vps[prg].bank][i]=prg;
 					}
-					initialized[mVPset[prg].bank] = true;
+					initialized[vps[prg].bank] = true;
 				}
-				for (int i=mVPset[prg].lowkey; i<=mVPset[prg].highkey; i++) {
-					mKeyMap[mVPset[prg].bank][i]=prg;
+				for (int i=vps[prg].lowkey; i<=vps[prg].highkey; i++) {
+					mKeyMap[slot][vps[prg].bank][i]=prg;
 				}
 			}
 		}
@@ -1158,10 +1257,10 @@ void C700Driver::RefreshKeyMap(void)
 }
 
 //-----------------------------------------------------------------------------
-void C700Driver::SetVPSet( InstParams *vp )
+void C700Driver::SetVPSet( InstParams *vp, int slot )
 {
-    mVPset = vp;
-    for (int i=0; i<16; i++) {
+    mVPset[slot] = vp;
+    for (int i=slot * kChannelsPerSlot; i<(slot + 1) * kChannelsPerSlot; i++) {
         mCCChangeFlg[i] = 0;
         mChannnelInst[i] = vp[0];
     }

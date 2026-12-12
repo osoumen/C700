@@ -1,0 +1,9 @@
+// Windows resources for C700 (iPlug2). IGraphicsWin looks up images by file name with type PNG.
+// The images are in graphics/ (RC_INCLUDE_DIRS in CMakeLists.txt). Add a line here when adding an image there.
+// (ASCII only: rc.exe reads this file in the ANSI code page.)
+
+"AUBackground.png" PNG "AUBackground.png"
+"AUBackground@2x.png" PNG "AUBackground@2x.png"
+"firstopen.png" PNG "firstopen.png"
+"help.png" PNG "help.png"
+"help@2x.png" PNG "help@2x.png"

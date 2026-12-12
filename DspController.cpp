@@ -110,6 +110,7 @@ unsigned char DspController::dspregAccCode[] =
 DspController::DspController()
 {
     mIsHwAvailable = false;
+    mHwEnabled = true;
     mMuteEmulation = false;
     mSampleInFrame = 0;
     getNowOSTime(mPrevFrameStartTime);
@@ -185,6 +186,32 @@ DspController::~DspController()
     MutexDestroy(mEmuMtx);
 }
 
+void DspController::SetHwEnabled(bool enable)
+{
+    if (enable == mHwEnabled) {
+        return;
+    }
+    mHwEnabled = enable;
+    if (enable) {
+        mSpcDev.Init();
+    }
+    else {
+        // 書き込みスレッドを止めてエミュレータ側に戻してから、デバイスを閉じる
+        onDeviceRemoved(this);
+        mSpcDev.Close();
+    }
+}
+
+void DspController::RetryHw()
+{
+    if (!mHwEnabled || mIsHwAvailable) {
+        return;
+    }
+    // つながっていてもSPCモジュールが無いなどで使えていない場合も、いったん閉じて探し直す
+    mSpcDev.Close();
+    mSpcDev.Init();
+}
+
 void DspController::onDeviceAdded(void *ref)
 {
     DspController   *This = reinterpret_cast<DspController*>(ref);
@@ -206,6 +233,7 @@ void DspController::onDeviceAdded(void *ref)
     // $BBAA 待ち
     err = This->mSpcDev.WaitReady();
     if (err) {
+        MutexUnlock(This->mHwMtx);
         return;
     }
     
@@ -216,24 +244,28 @@ void DspController::onDeviceAdded(void *ref)
     dspWrite[1] = 0;
     err = This->mSpcDev.UploadRAMDataIPL(dspWrite, 0x00f2, 2, err+1);
     if (err < 0) {
+        MutexUnlock(This->mHwMtx);
         return;
     }
     dspWrite[0] = DSP_MVOLR;
     dspWrite[1] = 0;
     err = This->mSpcDev.UploadRAMDataIPL(dspWrite, 0x00f2, 2, err+1);
     if (err < 0) {
+        MutexUnlock(This->mHwMtx);
         return;
     }
     dspWrite[0] = DSP_EVOLL;
     dspWrite[1] = 0;
     err = This->mSpcDev.UploadRAMDataIPL(dspWrite, 0x00f2, 2, err+1);
     if (err < 0) {
+        MutexUnlock(This->mHwMtx);
         return;
     }
     dspWrite[0] = DSP_EVOLR;
     dspWrite[1] = 0;
     err = This->mSpcDev.UploadRAMDataIPL(dspWrite, 0x00f2, 2, err+1);
     if (err < 0) {
+        MutexUnlock(This->mHwMtx);
         return;
     }
     
@@ -242,18 +274,21 @@ void DspController::onDeviceAdded(void *ref)
     dspWrite[1] = 0x20;
     err = This->mSpcDev.UploadRAMDataIPL(dspWrite, 0x00f2, 2, err+1);
     if (err < 0) {
+        MutexUnlock(This->mHwMtx);
         return;
     }
     dspWrite[0] = DSP_EDL;
     dspWrite[1] = 0;
     err = This->mSpcDev.UploadRAMDataIPL(dspWrite, 0x00f2, 2, err+1);
     if (err < 0) {
+        MutexUnlock(This->mHwMtx);
         return;
     }
     dspWrite[0] = DSP_ESA;
     dspWrite[1] = 0x06; // DIRの直後
     err = This->mSpcDev.UploadRAMDataIPL(dspWrite, 0x00f2, 2, err+1);
     if (err < 0) {
+        MutexUnlock(This->mHwMtx);
         return;
     }
     WaitMicroSeconds(240000); // EDL,ESAを変更したので240ms待ち
@@ -261,12 +296,14 @@ void DspController::onDeviceAdded(void *ref)
     // DSPアクセス用コードを転送
     err = This->mSpcDev.UploadRAMDataIPL(dspregAccCode, dspAccCodeAddr, sizeof(dspregAccCode), err+1);
     if (err < 0) {
+        MutexUnlock(This->mHwMtx);
         return;
     }
     
     // 転送済みコードへジャンプ
     err = This->mSpcDev.JumpToCode(dspAccCodeAddr, err+1);
     if (err < 0) {
+        MutexUnlock(This->mHwMtx);
         return;
     }
 #if 1

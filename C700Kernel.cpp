@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  C700Kernel.cpp
  *  C700
  *
@@ -52,17 +52,17 @@ C700Kernel::C700Kernel()
     mIsPlaying = false;
     mSampleRate = 44100.0;
     
-	// ƒm[ƒgƒIƒ“ƒCƒ“ƒWƒP[ƒ^‰Šú‰»
+	// ãƒãƒ¼ãƒˆã‚ªãƒ³ã‚¤ãƒ³ã‚¸ã‚±ãƒ¼ã‚¿åˆæœŸåŒ–
 	for ( int i=0; i<16; i++ ) {
 		mOnNotes[i] = 0;
 		mMaxNote[i] = 0;
 	}
     mTotalOnNotes = 0;
 	
-	//ƒvƒƒOƒ‰ƒ€‚Ì‰Šú‰»
+	//ãƒ—ãƒ­ã‚°ãƒ©ãƒ ã®åˆæœŸåŒ–
 	for (int i=0; i<128; i++) {
 		mVPset[i].pgname[0] = 0;
-		//mVPset[i].releaseBrr();   // BRRData‚ÌƒRƒ“ƒXƒgƒ‰ƒNƒ^‚Å‰Šú‰»‚³‚ê‚é
+		//mVPset[i].releaseBrr();   // BRRDataã®ã‚³ãƒ³ã‚¹ãƒˆãƒ©ã‚¯ã‚¿ã§åˆæœŸåŒ–ã•ã‚Œã‚‹
 		mVPset[i].basekey = 0;
 		mVPset[i].lowkey = 0;
 		mVPset[i].highkey = 0;
@@ -85,6 +85,7 @@ C700Kernel::C700Kernel()
         
         mVPset[i].sustainMode = mPropertyParams[kAudioUnitCustomProperty_SustainMode].defaultValue!=0?true:false;
         mVPset[i].monoMode = mPropertyParams[kAudioUnitCustomProperty_MonoMode].defaultValue!=0?true:false;
+        mVPset[i].monoLegato = mPropertyParams[kAudioUnitCustomProperty_MonoLegato].defaultValue!=0?true:false;
         mVPset[i].portamentoOn = mPropertyParams[kAudioUnitCustomProperty_PortamentoOn].defaultValue!=0?true:false;
         mVPset[i].portamentoRate = mPropertyParams[kAudioUnitCustomProperty_PortamentoRate].defaultValue;
         mVPset[i].noteOnPriority = mPropertyParams[kAudioUnitCustomProperty_NoteOnPriority].defaultValue;
@@ -95,8 +96,29 @@ C700Kernel::C700Kernel()
 	
     restoreGlobalProperties();
     
-	// ‰¹Œ¹‚ÉƒvƒƒOƒ‰ƒ€‚Ìƒƒ‚ƒŠ‚ğ“n‚·
+	// éŸ³æºã«ãƒ—ãƒ­ã‚°ãƒ©ãƒ ã®ãƒ¡ãƒ¢ãƒªã‚’æ¸¡ã™
 	mDriver.SetVPSet(mVPset);
+	
+	// æ–°ã—ãèµ·å‹•ã—ãŸã¨ãã¯Omniãƒ¢ãƒ¼ãƒ‰ï¼ˆä¿å­˜ã•ã‚Œã¦ã„ãŸãƒ‡ãƒ¼ã‚¿ã‚’èª­ã‚€ã¨ãã¯Polyãƒ¢ãƒ¼ãƒ‰ã«ã—ã¦ã‹ã‚‰èª­ã‚€ï¼‰
+	mOmniMode = true;
+	ApplyMultiModes();
+}
+
+//-----------------------------------------------------------------------------
+bool C700Kernel::IsMultiBankOn(int bank) const
+{
+	static const int params[4] = { kParam_bankAmulti, kParam_bankBmulti, kParam_bankCmulti, kParam_bankDmulti };
+	if (bank < 0 || bank > 3 || (mOmniMode && bank > 0)) {
+		return false;
+	}
+	return const_cast<C700Kernel*>(this)->GetParameter(params[bank]) != 0;
+}
+
+void C700Kernel::ApplyMultiModes()
+{
+	for (int bank=1; bank<4; bank++) {
+		mDriver.SetMultiMode(bank, IsMultiBankOn(bank));
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -116,11 +138,11 @@ C700Kernel::~C700Kernel()
 
 void C700Kernel::Reset()
 {
-	//‰¹Œ¹ƒŠƒZƒbƒg
+	//éŸ³æºãƒªã‚»ãƒƒãƒˆ
 	mDriver.Reset();
 	
 	for ( int i=0; i<16; i++ ) {
-        // MIDIƒCƒ“ƒWƒP[ƒ^‚ğƒŠƒZƒbƒg
+        // MIDIã‚¤ãƒ³ã‚¸ã‚±ãƒ¼ã‚¿ã‚’ãƒªã‚»ãƒƒãƒˆ
 		mOnNotes[i] = 0;
 		mMaxNote[i] = 0;
 		if ( propertyNotifyFunc ) {
@@ -178,11 +200,11 @@ bool C700Kernel::SetParameter( int id, float value )
 			break;
 			
 		case kParam_vibrate:
-			mDriver.SetVibFreq(-1, value);   // -1‚ª‘Sƒ`ƒƒƒ“ƒlƒ‹‚ğ•\‚·
+			mDriver.SetVibFreq(-1, value);   // -1ãŒå…¨ãƒãƒ£ãƒ³ãƒãƒ«ã‚’è¡¨ã™
 			break;
 			
 		case kParam_vibdepth2:
-			mDriver.SetVibDepth(-1, value);  // -1‚Í‘Sƒ`ƒƒƒ“ƒlƒ‹‚ğ•\‚·
+			mDriver.SetVibDepth(-1, value);  // -1ã¯å…¨ãƒãƒ£ãƒ³ãƒãƒ«ã‚’è¡¨ã™
 			break;
 			
 		case kParam_velocity:
@@ -293,15 +315,15 @@ bool C700Kernel::SetParameter( int id, float value )
 			break;
 			
 		case kParam_bankBmulti:
-			mDriver.SetMultiMode(1, value==0 ? false:true);
+			mDriver.SetMultiMode(1, value!=0 && !mOmniMode);
 			break;
 			
 		case kParam_bankCmulti:
-			mDriver.SetMultiMode(2, value==0 ? false:true);
+			mDriver.SetMultiMode(2, value!=0 && !mOmniMode);
 			break;
 			
 		case kParam_bankDmulti:
-			mDriver.SetMultiMode(3, value==0 ? false:true);
+			mDriver.SetMultiMode(3, value!=0 && !mOmniMode);
 			break;
 			
         case kParam_alwaysDelayNote:
@@ -309,7 +331,7 @@ bool C700Kernel::SetParameter( int id, float value )
             break;
             
         case kParam_voiceAllocMode:
-            // voiceAllocƒ‚[ƒh‚ğİ’è
+            // voiceAllocãƒ¢ãƒ¼ãƒ‰ã‚’è¨­å®š
             switch ( (int)value ) {
                 case 0:
                     mDriver.SetVoiceAllocMode(kVoiceAllocMode_Oldest);
@@ -322,6 +344,14 @@ bool C700Kernel::SetParameter( int id, float value )
             
         case kParam_fastReleaseAsKeyOff:
             mDriver.SetFastReleaseAsKeyOff(value==0 ? false:true);
+            break;
+            
+        case kParam_gain:
+            mDriver.SetGain(value);
+            break;
+            
+        case kParam_legacyMonoMode:
+            mDriver.SetMonoNoteStack(value==0 ? true:false);
             break;
             
 		default:
@@ -389,10 +419,16 @@ float C700Kernel::GetPropertyValue( int inID )
 		case kAudioUnitCustomProperty_EditingChannel:
 			return mEditChannel;
 			
+		case kAudioUnitCustomProperty_OmniMode:
+			return mOmniMode ? 1.0f : 0.0f;
+			
+		case kAudioUnitCustomProperty_UIScale:
+			return mUIScale;
+			
 		case kAudioUnitCustomProperty_TotalRAM:
 			return GetTotalRAM();
 			
-			//ƒGƒR[
+			//ã‚¨ã‚³ãƒ¼
 		case kAudioUnitCustomProperty_Band1:
 		case kAudioUnitCustomProperty_Band2:
 		case kAudioUnitCustomProperty_Band3:
@@ -444,6 +480,9 @@ float C700Kernel::GetPropertyValue( int inID )
             
         case kAudioUnitCustomProperty_MonoMode:
             return mVPset[mEditProg].monoMode ? 1.0f:.0f;
+            
+        case kAudioUnitCustomProperty_MonoLegato:
+            return mVPset[mEditProg].monoLegato ? 1.0f:.0f;
             
         case kAudioUnitCustomProperty_PortamentoOn:
             return mVPset[mEditProg].portamentoOn ? 1.0f:.0f;
@@ -558,7 +597,7 @@ const void *C700Kernel::GetPropertyPtrValue( int inID )
             CFDictionaryRef	pgdata;
             int				editProg = GetPropertyValue(kAudioUnitCustomProperty_EditingProgram);
             CreatePGDataDic(&pgdata, editProg);
-            return (void *)pgdata;	//g—pŒã—vrelease
+            return (void *)pgdata;	//ä½¿ç”¨å¾Œè¦release
         }
 		case kAudioUnitCustomProperty_XIData:
         {
@@ -570,7 +609,7 @@ const void *C700Kernel::GetPropertyPtrValue( int inID )
             if ( fileData.IsLoaded() ) {
                 CFDataRef xidata;
                 xidata = CFDataCreate(NULL, fileData.GetDataPtr(), fileData.GetDataUsed() );
-                return (void *)xidata;	//g—pŒã—vrelease
+                return (void *)xidata;	//ä½¿ç”¨å¾Œè¦release
             }
             else {
                 return NULL;
@@ -711,7 +750,7 @@ bool C700Kernel::SetPropertyValue( int inID, float value )
 			mEditProg = value;
 			if (mEditProg>127) mEditProg=127;
 			if (mEditProg<0) mEditProg=0;
-			// ‘I‘ğƒ`ƒƒƒ“ƒlƒ‹‚ÌƒvƒƒOƒ‰ƒ€‚ğƒ`ƒFƒ“ƒW
+			// é¸æŠãƒãƒ£ãƒ³ãƒãƒ«ã®ãƒ—ãƒ­ã‚°ãƒ©ãƒ ã‚’ãƒã‚§ãƒ³ã‚¸
 			if ( parameterSetFunc ) {
 				if ( mEditChannel == 0 ) {
 					parameterSetFunc(kParam_program, mEditProg, paramSetUserData );
@@ -721,7 +760,7 @@ bool C700Kernel::SetPropertyValue( int inID, float value )
 				}
 			}
 			
-			// •\¦XV‚ª•K—v‚ÈƒvƒƒpƒeƒB‚Ì•ÏX‚ğ’Ê’m‚·‚é
+			// è¡¨ç¤ºæ›´æ–°ãŒå¿…è¦ãªãƒ—ãƒ­ãƒ‘ãƒ†ã‚£ã®å¤‰æ›´ã‚’é€šçŸ¥ã™ã‚‹
 			if ( propertyNotifyFunc ) {
                 auto it = mPropertyParams.begin();
                 while (it != mPropertyParams.end()) {
@@ -734,12 +773,43 @@ bool C700Kernel::SetPropertyValue( int inID, float value )
 			return true;
 		}
 			
+		case kAudioUnitCustomProperty_UIScale:
+		{
+			const float scale = value < 0.5f ? 0.5f : (value > 4.0f ? 4.0f : value);
+			if (scale != mUIScale) {
+				mUIScale = scale;
+				// æ¬¡ã«é–‹ãGUIã‚„ã€ã»ã‹ã®ã‚¤ãƒ³ã‚¹ã‚¿ãƒ³ã‚¹ã§ã‚‚ä½¿ãˆã‚‹ã‚ˆã†ã«ã€ã™ãã«æ›¸ãå‡ºã™ï¼ˆèª­ã¿è¾¼ã¿ä¸­ã¯æ›¸ã‹ãªã„ï¼‰
+				if (!mInRestoreGlobal) {
+					storeGlobalProperties();
+				}
+			}
+			return true;
+		}
+			
+		case kAudioUnitCustomProperty_OmniMode:
+		{
+			const bool omni = value != 0;
+			if (omni != mOmniMode) {
+				mOmniMode = omni;
+				ApplyMultiModes();
+				if (omni) {
+					// 2ã€œ16chã§é³´ã£ã¦ã„ã‚‹éŸ³ã¯ã€ãƒãƒ¼ãƒˆã‚ªãƒ•ãŒ1chã«æ¥ã‚‹ã®ã§æ­¢ã‚ã¦ãŠã
+					for (int ch=1; ch<16; ch++) {
+						HandleAllNotesOff(ch, 0);
+					}
+					// ç·¨é›†ã™ã‚‹ãƒãƒ£ãƒ³ãƒãƒ«ã¯1chã ã‘
+					SetPropertyValue(kAudioUnitCustomProperty_EditingChannel, 0);
+				}
+			}
+			return true;
+		}
+			
 		case kAudioUnitCustomProperty_EditingChannel:
 		{
-			mEditChannel = value;
+			mEditChannel = mOmniMode ? 0 : value;
 			if (mEditChannel>15) mEditChannel=15;
 			if (mEditChannel<0) mEditChannel=0;
-			// •ÏX‚µ‚½ƒ`ƒƒƒ“ƒlƒ‹‚ÌƒvƒƒOƒ‰ƒ€ƒ`ƒFƒ“ƒW‚ğæ“¾‚µ‚ÄmEditProg‚Éİ’è‚·‚é
+			// å¤‰æ›´ã—ãŸãƒãƒ£ãƒ³ãƒãƒ«ã®ãƒ—ãƒ­ã‚°ãƒ©ãƒ ãƒã‚§ãƒ³ã‚¸ã‚’å–å¾—ã—ã¦mEditProgã«è¨­å®šã™ã‚‹
 			if ( parameterSetFunc ) {
 				if ( mEditChannel == 0 ) {
 					mEditProg = GetParameter(kParam_program);
@@ -749,7 +819,7 @@ bool C700Kernel::SetPropertyValue( int inID, float value )
 				}
 			}
 			
-			// •\¦XV‚ª•K—v‚ÈƒvƒƒpƒeƒB‚Ì•ÏX‚ğ’Ê’m‚·‚é
+			// è¡¨ç¤ºæ›´æ–°ãŒå¿…è¦ãªãƒ—ãƒ­ãƒ‘ãƒ†ã‚£ã®å¤‰æ›´ã‚’é€šçŸ¥ã™ã‚‹
 			if ( propertyNotifyFunc ) {
                 auto it = mPropertyParams.begin();
                 while (it != mPropertyParams.end()) {
@@ -763,7 +833,7 @@ bool C700Kernel::SetPropertyValue( int inID, float value )
 			return true;
 		}
 			
-			//ƒGƒR[
+			//ã‚¨ã‚³ãƒ¼
 		case kAudioUnitCustomProperty_Band1:
 		case kAudioUnitCustomProperty_Band2:
 		case kAudioUnitCustomProperty_Band3:
@@ -831,6 +901,10 @@ bool C700Kernel::SetPropertyValue( int inID, float value )
             
         case kAudioUnitCustomProperty_MonoMode:
             mVPset[mEditProg].monoMode = boolData;
+            return true;
+            
+        case kAudioUnitCustomProperty_MonoLegato:
+            mVPset[mEditProg].monoLegato = boolData;
             return true;
 
         case kAudioUnitCustomProperty_PortamentoOn:
@@ -1093,12 +1167,12 @@ bool C700Kernel::SetBRRData( const unsigned char *data, int size, int prog, bool
         prog = mEditProg;
     }
     
-	//”­‰¹‚ğ’â~‚·‚é
+	//ç™ºéŸ³ã‚’åœæ­¢ã™ã‚‹
     if (reset) {
         Reset();
     }
 
-	//brrƒf[ƒ^‚ğ‚±‚¿‚ç‘¤‚ÉˆÚ“®‚·‚é
+	//brrãƒ‡ãƒ¼ã‚¿ã‚’ã“ã¡ã‚‰å´ã«ç§»å‹•ã™ã‚‹
 	if ((data != NULL) && (size > 0)) {
 		if ( mVPset[prog].hasBrrData() ) {
 			mVPset[prog].releaseBrr();
@@ -1108,17 +1182,17 @@ bool C700Kernel::SetBRRData( const unsigned char *data, int size, int prog, bool
         brr.size = size;
 		memmove(brr.data, data, size);
         mVPset[prog].setBRRData(&brr);
-        // ”gŒ`‚Ì“]‘—
+        // æ³¢å½¢ã®è»¢é€
         mDriver.SetBrrSample(prog, data, size, mVPset[prog].lp);
         
         SetPropertyValue(kAudioUnitCustomProperty_Loop, data[size-9]&2?true:false);
 	}
 	else {
-        //NULLƒf[ƒ^‚ğƒZƒbƒg‚³‚ê‚é‚Æíœ‚ğs‚¤
+        //NULLãƒ‡ãƒ¼ã‚¿ã‚’ã‚»ãƒƒãƒˆã•ã‚Œã‚‹ã¨å‰Šé™¤ã‚’è¡Œã†
 		if (mVPset[prog].hasBrrData()) {
             mVPset[prog].releaseBrr();
 			mVPset[prog].pgname[0] = 0;
-            // ”gŒ`ƒƒ‚ƒŠ‚Ì‰ğ•ú
+            // æ³¢å½¢ãƒ¡ãƒ¢ãƒªã®è§£æ”¾
             mDriver.DelBrrSample(prog);
 			if ( propertyNotifyFunc ) {
 				propertyNotifyFunc( kAudioUnitCustomProperty_ProgramName, propNotifyUserData );
@@ -1173,7 +1247,7 @@ bool C700Kernel::SelectPreset( int num )
 			break;
 		case 1:
         {
-			//ƒvƒŠƒZƒbƒg‰¹F
+			//ãƒ—ãƒªã‚»ãƒƒãƒˆéŸ³è‰²
 			mVPset[0].basekey=81;
 			mVPset[0].lowkey=0;
 			mVPset[0].highkey=127;
@@ -1263,7 +1337,7 @@ bool C700Kernel::SelectPreset( int num )
 
 void C700Kernel::Render( unsigned int frames, float *output[2] )
 {
-    // ‹L˜^ŠJnAI—¹
+    // è¨˜éŒ²é–‹å§‹ã€çµ‚äº†
     if (mIsPlaying) {
         double beatFrameRatio = (mSampleRate * 60) / mTempo;
         double framesBeat = frames / beatFrameRatio;
@@ -1289,7 +1363,7 @@ void C700Kernel::Render( unsigned int frames, float *output[2] )
     
 	mDriver.Process(frames, output);
     
-    // MIDIƒCƒ“ƒWƒP[ƒ^[‚Ö‚Ì”½‰f
+    // MIDIã‚¤ãƒ³ã‚¸ã‚±ãƒ¼ã‚¿ãƒ¼ã¸ã®åæ˜ 
     int onNotesTotal = 0;
     for (int i=0; i<16; i++) {
         int onNotes = mDriver.GetNoteOnNotes(i);
@@ -1307,14 +1381,14 @@ void C700Kernel::Render( unsigned int frames, float *output[2] )
         }
         onNotesTotal += onNotes;
     }
-    // ‡Œv”­‰¹”•\¦
+    // åˆè¨ˆç™ºéŸ³æ•°è¡¨ç¤º
     if (onNotesTotal > mTotalOnNotes) {
         mTotalOnNotes = onNotesTotal;
         if ( propertyNotifyFunc ) {
             propertyNotifyFunc( kAudioUnitCustomProperty_MaxNoteOnTotal, propNotifyUserData );
         }
     }
-    // ƒn[ƒhƒEƒFƒAÚ‘±ƒ`ƒFƒbƒN
+    // ãƒãƒ¼ãƒ‰ã‚¦ã‚§ã‚¢æ¥ç¶šãƒã‚§ãƒƒã‚¯
     if (mIsHwAvailable != mDriver.GetDsp()->IsHwAvailable()) {
         mIsHwAvailable = mDriver.GetDsp()->IsHwAvailable();
         propertyNotifyFunc( kAudioUnitCustomProperty_IsHwConnected, propNotifyUserData );
@@ -1419,7 +1493,7 @@ void C700Kernel::HandleResetAllControllers( int ch, int inFrame )
 void C700Kernel::HandleAllNotesOff( int ch, int inFrame )
 {
     HandleControlChange( ch, 123, 0, inFrame );
-	// ƒm[ƒgƒIƒ“ƒCƒ“ƒWƒP[ƒ^‰Šú‰»
+	// ãƒãƒ¼ãƒˆã‚ªãƒ³ã‚¤ãƒ³ã‚¸ã‚±ãƒ¼ã‚¿åˆæœŸåŒ–
 	for ( int i=0; i<16; i++ ) {
 		mOnNotes[i] = 0;
 		if ( propertyNotifyFunc ) {
@@ -1433,17 +1507,19 @@ void C700Kernel::HandleAllNotesOff( int ch, int inFrame )
 void C700Kernel::HandleAllSoundOff( int ch, int inFrame )
 {
     HandleControlChange( ch, 120, 0, inFrame );
-	// ƒm[ƒgƒIƒ“ƒCƒ“ƒWƒP[ƒ^‰Šú‰»
-    mOnNotes[ch] = 0;
-    if ( propertyNotifyFunc ) {
-        propertyNotifyFunc( kAudioUnitCustomProperty_NoteOnTrack_1+ch, propNotifyUserData );
+	// ãƒãƒ¼ãƒˆã‚ªãƒ³ã‚¤ãƒ³ã‚¸ã‚±ãƒ¼ã‚¿åˆæœŸåŒ–ï¼ˆè¡¨ç¤ºãŒã‚ã‚‹ã®ã¯è‡ªåˆ†ã® 16 ãƒãƒ£ãƒ³ãƒãƒ«ã ã‘ã€‚é€£æºã®å­ã®æ ã®ãƒãƒ£ãƒ³ãƒãƒ«ã«ã¯ç„¡ã„ï¼‰
+    if ( ch >= 0 && ch < 16 ) {
+        mOnNotes[ch] = 0;
+        if ( propertyNotifyFunc ) {
+            propertyNotifyFunc( kAudioUnitCustomProperty_NoteOnTrack_1+ch, propNotifyUserData );
+        }
     }
 }
 
 //-----------------------------------------------------------------------------
 int C700Kernel::GetTotalRAM()
 {
-	//g—pƒƒ‚ƒŠ‚ğ‡Œv
+	//ä½¿ç”¨ãƒ¡ãƒ¢ãƒªã‚’åˆè¨ˆ
 	int	totalRam = 0;
 	for ( int i=0; i<128; i++ ) {
 		if ( mVPset[i].hasBrrData() ) {
@@ -1483,19 +1559,20 @@ void C700Kernel::CorrectLoopFlagForSave(int pgnum)
 void C700Kernel::restoreGlobalProperties()
 {
     char path[PATH_LEN_MAX];
-    // SongRecordPath‚Ì‰Šú’l‚ğİ’è
+    // SongRecordPathã®åˆæœŸå€¤ã‚’è¨­å®š
     getDocumentsFolder(path, PATH_LEN_MAX);
     mDriver.GetDsp()->SetSongRecordPath(path);
     
-    // saveToGlobal‚ÌƒvƒƒpƒeƒB‚Ì•œŒ³
+    // saveToGlobalã®ãƒ—ãƒ­ãƒ‘ãƒ†ã‚£ã®å¾©å…ƒ
     getPreferenceFolder(path, PATH_LEN_MAX);
     //std::cout << path << std::endl;
     
     ChunkReader settings(path);
     if (settings.GetDataSize() < 2) {
-        // “Ç‚İ‚ß‚È‚©‚Á‚½‚Í‰Šú’l‚Ì1ƒoƒCƒg‚Ì‚Í‚¸
+        // èª­ã¿è¾¼ã‚ãªã‹ã£ãŸæ™‚ã¯åˆæœŸå€¤ã®1ãƒã‚¤ãƒˆã®ã¯ãš
         return;
     }
+    mInRestoreGlobal = true;
     
     while ( settings.GetLeftSize() >= (int)sizeof( ChunkReader::MyChunkHead ) ) {
 		int		ckType;
@@ -1504,14 +1581,15 @@ void C700Kernel::restoreGlobalProperties()
         
         auto it = mPropertyParams.find(ckType);
         if (it == mPropertyParams.end() || it->second.saveToGlobal == false) {
-            // •s–¾ƒ`ƒƒƒ“ƒN‚Ìê‡‚Í”ò‚Î‚·
+            // ä¸æ˜ãƒãƒ£ãƒ³ã‚¯ã®å ´åˆã¯é£›ã°ã™
             settings.AdvDataPos(ckSize);
         }
         else if (RestorePropertyFromData(&settings, ckSize, it->second) == false) {
-            // RestorePropertyFromData‚Å“Ç‚İ‚Ü‚ê‚È‚©‚Á‚½‚ç“Ç‚İ”ò‚Î‚·
+            // RestorePropertyFromDataã§èª­ã¿è¾¼ã¾ã‚Œãªã‹ã£ãŸã‚‰èª­ã¿é£›ã°ã™
             settings.AdvDataPos(ckSize);
         }
     }
+    mInRestoreGlobal = false;
     mGlobalSettingsHasChanged = false;
 }
 
@@ -1544,7 +1622,7 @@ void C700Kernel::getPreferenceFolder(char *outPath, int inSize)
     GetHomeDirectory(outPath, inSize);
     strncat(outPath, "/Library/Application Support/C700/C700.settings", inSize);
 #else
-    // Windows‚Ìƒz[ƒ€ƒtƒHƒ‹ƒ_‚ğæ“¾
+    // Windowsã®ãƒ›ãƒ¼ãƒ ãƒ•ã‚©ãƒ«ãƒ€ã‚’å–å¾—
     SHGetSpecialFolderPath(NULL, outPath, CSIDL_APPDATA, TRUE);
     strncat(outPath, "\\C700\\C700.settings", inSize);
 #endif
@@ -1557,7 +1635,7 @@ void C700Kernel::getDocumentsFolder(char *outPath, int inSize)
     GetHomeDirectory(outPath, inSize);
     strncat(outPath, "/Documents", inSize);
 #else
-    // Windows‚Ìƒz[ƒ€ƒtƒHƒ‹ƒ_‚ğæ“¾
+    // Windowsã®ãƒ›ãƒ¼ãƒ ãƒ•ã‚©ãƒ«ãƒ€ã‚’å–å¾—
 	SHGetSpecialFolderPath(NULL, outPath, CSIDL_MYDOCUMENTS, TRUE);
 #endif
 }
@@ -1623,7 +1701,7 @@ bool C700Kernel::RestorePropertyFromData(DataBuffer *data, int ckSize, const Pro
         case propertyDataTypeInt32:
         case propertyDataTypeBool:
         {
-            // VST‚Å‚ÍBool‚àInt32Œ^‚Å•Û‘¶‚·‚éd—l‚Æ‚·‚é
+            // VSTã§ã¯Boolã‚‚Int32å‹ã§ä¿å­˜ã™ã‚‹ä»•æ§˜ã¨ã™ã‚‹
             int value;
             data->readData(&value, ckSize);
             SetPropertyValue(prop.propId, value);
@@ -1768,7 +1846,7 @@ void C700Kernel::SetPropertyToDict(CFMutableDictionaryRef dict, const PropertyDe
             break;
         case propertyDataTypeStruct:
         case propertyDataTypePointer:
-            // Šî–{“I‚É‚Í•Û‘¶‚µ‚È‚¢ƒ^ƒCƒv‚ÌƒvƒƒpƒeƒB
+            // åŸºæœ¬çš„ã«ã¯ä¿å­˜ã—ãªã„ã‚¿ã‚¤ãƒ—ã®ãƒ—ãƒ­ãƒ‘ãƒ†ã‚£
             break;
     }
     CFRelease(saveKey);
@@ -1870,10 +1948,10 @@ bool C700Kernel::RestorePropertyFromDict(CFDictionaryRef dict, const PropertyDes
         contains = true;
     }
     else {
-        // ƒfƒtƒHƒ‹ƒg’l‚ğİ’è
+        // ãƒ‡ãƒ•ã‚©ãƒ«ãƒˆå€¤ã‚’è¨­å®š
         if (prop.defaultValue >= 0) {
-            // •‰”‚ÅƒfƒtƒHƒ‹ƒg’l‚ğ–³Œø‰»‚·‚é
-            // FIRBand‚ªİ’è‚³‚ê‚Ä‚¢‚È‚¢ê‡‚ÉŒW”‚ªƒfƒtƒHƒ‹ƒg‚É–ß‚Á‚Ä‚µ‚Ü‚¤‚Ì‚ğ–h~
+            // è² æ•°ã§ãƒ‡ãƒ•ã‚©ãƒ«ãƒˆå€¤ã‚’ç„¡åŠ¹åŒ–ã™ã‚‹
+            // FIRBandãŒè¨­å®šã•ã‚Œã¦ã„ãªã„å ´åˆã«ä¿‚æ•°ãŒãƒ‡ãƒ•ã‚©ãƒ«ãƒˆã«æˆ»ã£ã¦ã—ã¾ã†ã®ã‚’é˜²æ­¢
             SetPropertyValue(prop.propId, prop.defaultValue);
             SetPropertyDoubleValue(prop.propId, prop.defaultValue);
         }
@@ -1891,7 +1969,9 @@ void C700Kernel::RestorePGDataDic(CFPropertyListRef data, int pgnum)
     
 	CFDictionaryRef dict = static_cast<CFDictionaryRef>(data);
 	
-    SetProgramName(""); // •¶š—ñŒ^‚Í‰Šú’l‚ªİ’è‚Å‚«‚È‚¢‚Ì‚Å‚±‚±‚Åİ’è‚·‚é
+    SetProgramName(""); // æ–‡å­—åˆ—å‹ã¯åˆæœŸå€¤ãŒè¨­å®šã§ããªã„ã®ã§ã“ã“ã§è¨­å®šã™ã‚‹
+    // ã“ã®é …ç›®ãŒç„¡ã‹ã£ãŸãƒãƒ¼ã‚¸ãƒ§ãƒ³ã®ãƒ‡ãƒ¼ã‚¿ã§ã¯ä¿å­˜ã•ã‚Œã¦ã„ãªã„ã®ã§ã€åˆæœŸå€¤ï¼ˆä»¥å‰ã®å‹•ä½œï¼‰ã«ã—ã¦ãŠã
+    SetPropertyValue(kAudioUnitCustomProperty_MonoLegato, mPropertyParams[kAudioUnitCustomProperty_MonoLegato].defaultValue);
     
     bool    isSustainModeSet = false;
     bool    isSourceFileRefSet = false;
@@ -1915,10 +1995,10 @@ void C700Kernel::RestorePGDataDic(CFPropertyListRef data, int pgnum)
         it++;
     }
 
-	// AU”Å‚ÌSustainMode‚ª–³‚©‚Á‚½ŠúŠÔ‚Ìƒo[ƒWƒ‡ƒ“‚Æ‚ÌŒİŠ·«‚Ì‚½‚ß‚É‰Šú’l‚ğ“KØ‚Éİ’è‚·‚é
+	// AUç‰ˆã®SustainModeãŒç„¡ã‹ã£ãŸæœŸé–“ã®ãƒãƒ¼ã‚¸ãƒ§ãƒ³ã¨ã®äº’æ›æ€§ã®ãŸã‚ã«åˆæœŸå€¤ã‚’é©åˆ‡ã«è¨­å®šã™ã‚‹
     
 	if (isSourceFileRefSet) {
-        // SR‚ğƒŠƒŠ[ƒX‚Ég—p‚·‚é‚¯‚ÇSustainMode‚Ìİ’è€–Ú‚Í–³‚¢‰ß“n“I‚Èƒo[ƒWƒ‡ƒ“
+        // SRã‚’ãƒªãƒªãƒ¼ã‚¹æ™‚ã«ä½¿ç”¨ã™ã‚‹ã‘ã©SustainModeã®è¨­å®šé …ç›®ã¯ç„¡ã„éæ¸¡çš„ãªãƒãƒ¼ã‚¸ãƒ§ãƒ³
         if (!isSustainModeSet) {
             SetPropertyValue(kAudioUnitCustomProperty_SustainMode, 1.0f);
         }
@@ -1927,7 +2007,7 @@ void C700Kernel::RestorePGDataDic(CFPropertyListRef data, int pgnum)
 		SetSourceFilePath("");
 		SetPropertyValue(kAudioUnitCustomProperty_IsEmaphasized, .0f);
         
-        // SR‚ğ‚»‚Ì‚Ü‚Üg‚¤ŒÃ‚¢ƒo[ƒWƒ‡ƒ“
+        // SRã‚’ãã®ã¾ã¾ä½¿ã†å¤ã„ãƒãƒ¼ã‚¸ãƒ§ãƒ³
         if (!isSustainModeSet) {
             SetPropertyValue(kAudioUnitCustomProperty_SustainMode, .0f);
         }
@@ -1940,15 +2020,85 @@ void C700Kernel::RestorePGDataDic(CFPropertyListRef data, int pgnum)
         }
     }
 	
-	//UI‚É•ÏX‚ğ‚±‚±‚Å‚Í”½‰f‚µ‚È‚¢
+	//UIã«å¤‰æ›´ã‚’ã“ã“ã§ã¯åæ˜ ã—ãªã„
 
     mEditProg = editProg;
 	
 	GetDriver()->RefreshKeyMap();
 }
 
-#else
-// VST
+//-----------------------------------------------------------------------------
+void C700Kernel::SaveStateToDict(CFMutableDictionaryRef dict)
+{
+    CFDictionaryRef	pgdata;
+    CFStringRef pgnum;
+    
+    SetPropertyToDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingChannel]);
+    SetPropertyToDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingProgram]);
+    
+    for (int i=0; i<128; i++) {
+        const BRRData		*brr = GetBRRData(i);
+        if (brr->data) {
+            CreatePGDataDic(&pgdata, i);
+            pgnum = CFStringCreateWithFormat(NULL,NULL,CFSTR("pg%03d"),i);
+            CFDictionarySetValue(dict, pgnum, pgdata);
+            CFRelease(pgdata);
+            CFRelease(pgnum);
+        }
+    }
+    
+    // saveToSongã®è¨­å®šã‚’ä¿å­˜
+    auto it = mPropertyParams.begin();
+    while (it != mPropertyParams.end()) {
+        if (it->second.saveToSong) {
+            if (it->first == kAudioUnitCustomProperty_EditingChannel ||
+                it->first == kAudioUnitCustomProperty_EditingProgram) {
+                it++;
+                continue;
+            }
+            SetPropertyToDict(dict, it->second);
+        }
+        it++;
+    }
+}
+
+//-----------------------------------------------------------------------------
+void C700Kernel::RestoreStateFromDict(CFDictionaryRef dict)
+{
+    BeginRestorePGData();
+    //ãƒ—ãƒ­ã‚°ãƒ©ãƒ ã®å¾©å…ƒ
+    CFStringRef pgnum;
+    CFDictionaryRef	pgdata;
+    for (int i=0; i<128; i++) {
+        pgnum = CFStringCreateWithFormat(NULL,NULL,CFSTR("pg%03d"),i);
+        if (CFDictionaryContainsKey(dict, pgnum)) {
+            pgdata = reinterpret_cast<CFDictionaryRef>(CFDictionaryGetValue(dict, pgnum));
+            RestorePGDataDic(pgdata, i);
+        }
+        CFRelease(pgnum);
+    }
+    
+    // saveToSongã®ãƒ—ãƒ­ãƒ‘ãƒ†ã‚£ã‚’å¾©å…ƒ
+    auto it = mPropertyParams.begin();
+    while (it != mPropertyParams.end()) {
+        if (it->second.saveToSong) {
+            if (it->first == kAudioUnitCustomProperty_EditingChannel ||
+                it->first == kAudioUnitCustomProperty_EditingProgram) {
+                it++;
+                continue;
+            }
+            RestorePropertyFromDict(dict, it->second);
+        }
+        it++;
+    }
+    // EditChanã®æ–¹ãŒå¾Œã«è¨­å®šã•ã‚Œã¦ã—ã¾ã†ã¨ã†ã¾ãå¾©å…ƒã•ã‚Œãªã„
+    RestorePropertyFromDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingChannel]);
+    RestorePropertyFromDict(dict, mPropertyParams[kAudioUnitCustomProperty_EditingProgram]);
+    EndRestorePGData();
+}
+
+#endif
+// AUç‰ˆä»¥å¤–ã§ã‚‚ä½¿ã†ï¼ˆVSTç‰ˆã®ä¿å­˜å½¢å¼ï¼‰
 
 //-----------------------------------------------------------------------------
 bool C700Kernel::SetPGDataToChunk(ChunkReader *chunk, int pgnum)
@@ -1994,7 +2144,7 @@ int C700Kernel::GetPGChunkSize( int pgnum )
                     cksize += GetPropertyPtrDataSize(it->second.propId);
                 }
                 else if (it->second.dataType == propertyDataTypeBool) {
-                    cksize += 4;    // VST‚Å‚Íbool’l‚ÍintŒ^‚Å•Û‘¶‚·‚é
+                    cksize += 4;    // VSTã§ã¯boolå€¤ã¯intå‹ã§ä¿å­˜ã™ã‚‹
                 }
                 else {
                     cksize += it->second.outDataSize;
@@ -2014,13 +2164,13 @@ bool C700Kernel::RestorePGDataFromChunk( ChunkReader *chunk, int pgnum )
     int editProg = mEditProg;
     mEditProg = pgnum;
     
-    // ƒfƒtƒHƒ‹ƒg’l‚Ìİ’è
+    // ãƒ‡ãƒ•ã‚©ãƒ«ãƒˆå€¤ã®è¨­å®š
     auto it = mPropertyParams.begin();
     while (it != mPropertyParams.end()) {
         if (it->second.saveToProg) {
             if (it->second.defaultValue >= 0) {
-                // •‰”‚ÅƒfƒtƒHƒ‹ƒg’l‚ğ–³Œø‰»‚·‚é
-                // FIRBand‚ªİ’è‚³‚ê‚Ä‚¢‚È‚¢ê‡‚ÉŒW”‚ªƒfƒtƒHƒ‹ƒg‚É–ß‚Á‚Ä‚µ‚Ü‚¤‚Ì‚ğ–h~
+                // è² æ•°ã§ãƒ‡ãƒ•ã‚©ãƒ«ãƒˆå€¤ã‚’ç„¡åŠ¹åŒ–ã™ã‚‹
+                // FIRBandãŒè¨­å®šã•ã‚Œã¦ã„ãªã„å ´åˆã«ä¿‚æ•°ãŒãƒ‡ãƒ•ã‚©ãƒ«ãƒˆã«æˆ»ã£ã¦ã—ã¾ã†ã®ã‚’é˜²æ­¢
                 SetPropertyValue(it->second.propId, it->second.defaultValue);
                 SetPropertyDoubleValue(it->second.propId, it->second.defaultValue);
             }
@@ -2041,11 +2191,11 @@ bool C700Kernel::RestorePGDataFromChunk( ChunkReader *chunk, int pgnum )
         
         auto it = mPropertyParams.find(ckType);
         if (it == mPropertyParams.end() || it->second.saveToProg == false) {
-            //•s–¾ƒ`ƒƒƒ“ƒN‚Ìê‡‚Í”ò‚Î‚·
+            //ä¸æ˜ãƒãƒ£ãƒ³ã‚¯ã®å ´åˆã¯é£›ã°ã™
             chunk->AdvDataPos(ckSize);
         }
         else if (RestorePropertyFromData(chunk, ckSize, it->second) == false) {
-            // “Á‚É‚È‚µ
+            // ç‰¹ã«ãªã—
         }
 	}
     
@@ -2063,4 +2213,154 @@ bool C700Kernel::RestorePGDataFromChunk( ChunkReader *chunk, int pgnum )
 	return true;
 }
 
-#endif
+//-----------------------------------------------------------------------------
+ChunkReader *C700Kernel::CreateStateChunk( bool isPreset, bool realParamValues )
+{
+	int	editProg = GetPropertyValue(kAudioUnitCustomProperty_EditingProgram);
+    
+	ChunkReader		*saveChunk;
+	saveChunk = new ChunkReader(1024*32);    // è‡ªå‹•çš„ã«æ‹¡å¼µã•ã‚Œã‚‹ã®ã§é©å½“ãªå€¤
+    saveChunk->SetAllowExtend(true);
+    
+	if ( isPreset ) {
+		if ( GetVP()[editProg].hasBrrData() ) {
+			ChunkReader		*pg = new ChunkReader( GetPGChunkSize(editProg) );
+            SetPGDataToChunk(pg, editProg);
+			saveChunk->addChunk(CKID_PROGRAM_DATA+editProg, pg->GetDataPtr(), pg->GetDataUsed());
+			delete pg;
+		}
+	}
+	else {
+        //ãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ã®ä¿å­˜ï¼ˆVSTã®æ­£è¦åŒ–å€¤ï¼‰
+		for ( int i=0; i<kNumberOfParameters; i++ ) {
+			float	param;
+			param = realParamValues ? GetParameter(i) : ConvertToVSTValue(GetParameter(i), GetParameterMin(i), GetParameterMax(i));
+			saveChunk->addChunk(i, &param, sizeof(float));
+		}
+        
+		SetPropertyToChunk(saveChunk, mPropertyParams[kAudioUnitCustomProperty_EditingChannel]);
+		SetPropertyToChunk(saveChunk, mPropertyParams[kAudioUnitCustomProperty_EditingProgram]);
+        
+        // saveToSongã®è¨­å®šã‚’ä¿å­˜
+        auto it = mPropertyParams.begin();
+        while (it != mPropertyParams.end()) {
+            if (it->second.saveToSong) {
+				if (it->first == kAudioUnitCustomProperty_EditingChannel ||
+					it->first == kAudioUnitCustomProperty_EditingProgram) {
+					it++;
+					continue;
+				}
+                SetPropertyToChunk(saveChunk, it->second);
+            }
+            it++;
+        }
+        
+        // å€‹åˆ¥ãƒ—ãƒ­ã‚°ãƒ©ãƒ ã®ä¿å­˜
+        int		totalProgs = 0;
+		for ( int i=0; i<128; i++ ) {
+			if ( GetVP()[i].hasBrrData() ) {
+				ChunkReader		*pg = new ChunkReader( GetPGChunkSize(i) );
+                SetPGDataToChunk(pg, i);
+				saveChunk->addChunk(CKID_PROGRAM_DATA+i, pg->GetDataPtr(), pg->GetDataUsed());
+				delete pg;
+                totalProgs++;
+			}
+		}
+        // VSTç‰ˆã«ã ã‘ã‚ã‚‹ã€ç·ãƒ—ãƒ­ã‚°ãƒ©ãƒ æ•°
+		saveChunk->addChunk(CKID_PROGRAM_TOTAL, &totalProgs, sizeof(int));
+	}
+	
+	return saveChunk;
+}
+
+//-----------------------------------------------------------------------------
+void C700Kernel::RestoreStateChunk( const void *data, int byteSize, bool isPreset,
+                                    void (*setParam)(int paramID, float value, void *userData), void *userData )
+{
+	ChunkReader		*saveChunk;
+	saveChunk = new ChunkReader( data, byteSize );
+	int			totalProgs;
+	int	editProg = 0;
+	int editChannel = 0;
+	
+	// Omniãƒ¢ãƒ¼ãƒ‰ã®é …ç›®ãŒç„¡ã„ï¼ˆè¿½åŠ å‰ã®ï¼‰ãƒ‡ãƒ¼ã‚¿ã¯Polyãƒ¢ãƒ¼ãƒ‰ã€‚ãŸã ã—Program2ä»¥é™ã®ãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ã‚‚ç„¡ã„ã€
+	// MIDIãƒãƒ£ãƒ³ãƒãƒ«æ¯ã®è¨­å®šãŒç„¡ã‹ã£ãŸé ƒï¼ˆã‚ªãƒ ãƒ‹å°‚ç”¨ã ã£ãŸé ƒï¼‰ã®ãƒ‡ãƒ¼ã‚¿ã¯Omniãƒ¢ãƒ¼ãƒ‰
+	bool hasOmniMode = false;
+	bool hasProgram2 = false;
+	// ãƒ¢ãƒãƒ¢ãƒ¼ãƒ‰ã®å‹•ä½œã®é …ç›®ãŒç„¡ã„ï¼ˆè¿½åŠ å‰ã®ï¼‰ãƒ‡ãƒ¼ã‚¿ã¯ã€ä»¥å‰ã®å‹•ä½œã«ã™ã‚‹
+	bool hasLegacyMonoMode = false;
+	
+	BeginRestorePGData();
+	if ( isPreset == false ) {
+		SetPropertyValue(kAudioUnitCustomProperty_OmniMode, 0);
+	}
+	while ( byteSize - saveChunk->GetDataPos() > (int)sizeof( ChunkReader::MyChunkHead ) ) {
+		int		ckType;
+		long	ckSize;
+		saveChunk->readChunkHead(&ckType, &ckSize);
+		
+		if ( ckType < kNumberOfParameters && isPreset == false ) {
+			//ãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿èª­ã¿è¾¼ã¿
+			float	param;
+			saveChunk->readData( &param, sizeof(float), &ckSize );
+			setParam(ckType, param, userData);
+			if ( ckType == kParam_program_2 ) {
+				hasProgram2 = true;
+			}
+			if ( ckType == kParam_legacyMonoMode ) {
+				hasLegacyMonoMode = true;
+			}
+		}
+		else if ( ckType == CKID_PROGRAM_TOTAL ) {
+            //ä¿å­˜ã•ã‚Œã¦ã„ã‚‹ãƒ—ãƒ­ã‚°ãƒ©ãƒ æ•°
+			saveChunk->readData( &totalProgs, sizeof(int), &ckSize );
+		}
+		else if ( ckType >= CKID_PROGRAM_DATA && ckType < (CKID_PROGRAM_DATA+128) ) {
+			//CKID_PROGRAM_DATA+pgnumã®ãƒãƒ£ãƒ³ã‚¯ã«å…¥ã‚Œå­ã§ãƒ—ãƒ­ã‚°ãƒ©ãƒ ãƒ‡ãƒ¼ã‚¿ãŒå…¥ã£ã¦ã„ã‚‹
+			int pgnum = ckType - CKID_PROGRAM_DATA;
+			ChunkReader	*pg = new ChunkReader( saveChunk->GetDataPtr()+saveChunk->GetDataPos(), ckSize );
+			if ( isPreset ) {
+                int	editProg = GetPropertyValue(kAudioUnitCustomProperty_EditingProgram);
+                RestorePGDataFromChunk(pg, editProg);
+			}
+			else {
+                RestorePGDataFromChunk(pg, pgnum);
+			}
+			delete pg;
+			saveChunk->AdvDataPos(ckSize);
+		}
+		else {
+            // saveToSongã®ãƒ—ãƒ­ãƒ‘ãƒ†ã‚£ã‚’å¾©å…ƒ
+            auto it = mPropertyParams.find(ckType);
+            if (it == mPropertyParams.end() || it->second.saveToSong == false) {
+                // ä¸æ˜ãƒãƒ£ãƒ³ã‚¯ã®å ´åˆã¯é£›ã°ã™
+                saveChunk->AdvDataPos(ckSize);
+            }
+			else if (it->first == kAudioUnitCustomProperty_EditingChannel) {
+				saveChunk->readData(&editChannel, ckSize);
+			}
+			else if (it->first == kAudioUnitCustomProperty_EditingProgram) {
+				saveChunk->readData(&editProg, ckSize);
+			}
+            else if (RestorePropertyFromData(saveChunk, ckSize, it->second) == false) {
+                // RestorePropertyFromDataã§èª­ã¿è¾¼ã¾ã‚Œãªã‹ã£ãŸã‚‰èª­ã¿é£›ã°ã™
+                saveChunk->AdvDataPos(ckSize);
+            }
+            else if (it->first == kAudioUnitCustomProperty_OmniMode) {
+                hasOmniMode = true;
+            }
+		}
+	}
+	if ( isPreset == false && hasOmniMode == false && hasProgram2 == false ) {
+		SetPropertyValue(kAudioUnitCustomProperty_OmniMode, 1);
+	}
+	if ( isPreset == false && hasLegacyMonoMode == false ) {
+		// ç¯„å›²ãŒ 0ã€œ1 ãªã®ã§ã€æ­£è¦åŒ–å€¤ã§ã‚‚å®Ÿéš›ã®å€¤ã§ã‚‚ 1 ã¯ 1
+		setParam(kParam_legacyMonoMode, 1.0f, userData);
+	}
+	SetPropertyValue(kAudioUnitCustomProperty_EditingChannel, editChannel);
+	SetPropertyValue(kAudioUnitCustomProperty_EditingProgram, editProg);
+	EndRestorePGData();
+	
+	delete saveChunk;
+}

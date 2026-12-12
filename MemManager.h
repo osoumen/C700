@@ -51,6 +51,7 @@ public:
     
     void SetBrrEndAddr(int addr);
     int CalcBrrSize() { return (mBrrEndAddr - mBrrStartAddr); }
+    int GetTotalSize() { return mTotalSize; }
     
 private:
     MutexObject                         mMapMtx;

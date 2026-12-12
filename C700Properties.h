@@ -124,6 +124,10 @@ enum
     
     // 新規追加する場合は必ずこの後に追加すること
     
+    kAudioUnitCustomProperty_OmniMode,          // int 1: 全MIDIchを1chとして扱う（最初期の仕様）、0: MIDIch毎に鳴らす
+    kAudioUnitCustomProperty_UIScale,           // float GUIの拡大率（1.0で等倍）。全インスタンス共通の初期設定
+    kAudioUnitCustomProperty_MonoLegato,        // bool モノモードで前の音が鳴っている間のノートオンを、1: レガート（キーオンし直さない）、0: マルチトリガー（キーオンし直す）
+    
     kAudioUnitCustomProperty_End,
     kNumberOfProperties = kAudioUnitCustomProperty_End-kAudioUnitCustomProperty_Begin
 };

@@ -466,22 +466,26 @@ void C700DSP::SetEchoOn(int v, bool isOn)
 
 void C700DSP::SetEchoOnFlg(int flg, int mask)
 {
-    unsigned char data = 0;
-    for (int i=0; i<8; i++) {
+    // ボイスごとのエコーの設定は、全ボイス（Relaxed では最大 16）について更新する。
+    // 以前は実機のレジスタ（EON、8 ビット）に合わせて 0〜7 だけを更新していたので、Relaxed で Poly を 8 より
+    // 多くしたとき、ボイス 8〜15 に割り当てられたノートにエコーが掛からなかった（Process1Sample は全ボイスの ecen を見る）
+    int flags = 0;
+    for (int i=0; i<kMaximumVoices; i++) {
         if (mVoice[i].ecen) {
-            data |= 1 << i;
+            flags |= 1 << i;
         }
     }
-    data = (data & ~mask) | (flg & mask);
+    flags = (flags & ~mask) | (flg & mask);
     
-    for (int v=0; v<8; v++) {
-        bool isOn = (data & (1 << v))?true:false;
+    for (int v=0; v<kMaximumVoices; v++) {
+        bool isOn = (flags & (1 << v))?true:false;
         if ((mVoice[v].ecen != isOn) || mVoice[v].ecenNotWrited) {
             mVoice[v].ecen = isOn;
             mVoice[v].ecenNotWrited = false;
         }
     }
-    writeDsp(DSP_EON, data);
+    // 実機（とエミュレータ、SPC / SMC の書き出し）のレジスタには、今までどおり 0〜7 の分だけを書く
+    writeDsp(DSP_EON, static_cast<unsigned char>(flags & 0xff));
 }
 
 void C700DSP::SetPMOn(int v, bool isOn)

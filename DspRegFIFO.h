@@ -1,4 +1,4 @@
-//
+﻿//
 //  DspRegFIFO.h
 //  gimicUsbSpcPlay
 //

@@ -22,6 +22,14 @@ typedef unsigned int uint32_t;
 #define    EXPRESSION_DEFAULT 127
 #define    DEFAULT_PBRANGE 2
 
+// チャンネルの数。複数インスタンスの連携では「インスタンスの枠 × 16 + MIDI ch」をチャンネルとして扱う。
+// 連携していなければ 0〜15 だけを使う
+static const int kChannelsPerSlot = 16;
+static const int kNumLinkSlots = 16;
+static const int kNumDriverChannels = DynamicVoiceAllocator::MAX_CHANNELS;
+static_assert(kNumDriverChannels == kNumLinkSlots * kChannelsPerSlot, "channel count");
+inline int LinkSlotOfChannel(int ch) { return (ch >> 4) & (kNumLinkSlots - 1); }
+
 
 //-----------------------------------------------------------------------------
 class Lfo_Linear {
@@ -93,15 +101,16 @@ public:
     
     typedef struct MIDIEvt {
         EvtType     type;
-        uint8_t     ch;
+        uint8_t     ch;         // 0〜kNumDriverChannels-1
         uint8_t     data1;
         uint8_t     data2;
+        uint8_t     vo;         // ノートオンで確保したボイス（以前は ch の上位 4 ビットに入れていた）
         uint32_t	uniqueID;
         int			toWaitCycles;
         void setLegato() { data1 |= 0x80; }
         bool isLegato() const { return (data1&0x80)!=0 ? true:false; }
-        void setAllocedVo(int vo) { ch = (ch & 0x0f) | ((vo & 0x0f) << 4); }
-        int getAllocedVo() const { return (ch & 0xf0) >> 4; }
+        void setAllocedVo(int v) { vo = v & 0x0f; }
+        int getAllocedVo() const { return vo; }
     };
     
     struct ChannelStatus {
@@ -131,6 +140,8 @@ public:
     void                AllSoundOff(int ch);
     void                ResetAllControllers(int ch);
     void                AllNotesOff();
+    // CC123: ch の枠（複数インスタンスの連携）の音を止める。他の枠のノートが無ければ AllNotesOff と同じ
+    void                AllNotesOffInSlot(int ch);
     virtual void        doPreMidiEvents() {}
     void                ProcessMidiEvents();
     virtual void        doPostMidiEvents() {}
@@ -140,6 +151,9 @@ public:
     
     // 外部から呼び出して動作状態を変更する関数
     void                SetNoteOffIntervalCycles(int cycles) { mNoteOffIntervalCycles = cycles; }
+    // true: モノモードで押さえているノートを覚えておき、鳴っている音を離したら、まだ押さえている一つ前のノートを鳴らす
+    // false: 以前の動作（鳴っている音を離すと止まる）
+    void                SetMonoNoteStack(bool on) { mMonoNoteStack = on; }
     int                 GetNoteOffIntervalCycles() { return mNoteOffIntervalCycles; }
     void                changeChLimit( int ch, int value );
     
@@ -165,6 +179,7 @@ protected:
     // control changesに対する処理をサブクラスで実装する
     // CCでいじれるのはリアルタイムコントロールが必要なものが中心で、基本パッチの改変はさせない
     virtual void		handleAllNotesOff() {}
+    virtual void		handleAllNotesOffInSlot(int slot) {}
     virtual void		handleAllSoundOff(int ch) {}
     virtual void		handleResetAllControllers(int ch) {}
     virtual void        handleModWheelChange( int ch, int value ) = 0;
@@ -181,6 +196,7 @@ protected:
     virtual int         getKeyOnPriority(int ch, int note) = 0;
     virtual int         getReleasePriority(int ch, int note) = 0;
     virtual bool        isMonoMode(int ch, int note) = 0;
+    virtual bool        isMonoLegato(int ch, int note) = 0;  // モノモードで、鳴っている間のノートオンをレガートにするか
     virtual bool        isPatchLoaded(int ch, int note) = 0;
     virtual float       getPortamentFreq() = 0;    // ポルタメント処理の１秒間の解像度
     
@@ -189,7 +205,7 @@ protected:
     float               calcGM2PortamentCurve(int value);
     
     // おそらく使用頻度が高いのでサブクラスにも開放する
-    ChannelStatus       mChStat[16];
+    ChannelStatus       mChStat[kNumDriverChannels];
     DynamicVoiceAllocator mVoiceManager;
 
 private:
@@ -197,6 +213,28 @@ private:
     std::list<MIDIEvt>	mMIDIEvt;			//受け取ったイベントのキュー
     std::list<MIDIEvt>	mDelayedEvt;		//遅延実行イベントのキュー
     int                 mNoteOffIntervalCycles;
+    
+    // モノモードで押さえているノート（チャンネルごと、後に押したものほど後ろ）
+    static const int    kMonoStackSize = 8;
+    struct MonoNote {
+        uint8_t     note;
+        uint8_t     velo;
+        uint32_t    uniqueID;
+    };
+    struct MonoNoteStack {
+        int         count;
+        MonoNote    notes[kMonoStackSize];
+    };
+    bool                mMonoNoteStack;
+    MonoNoteStack       mMonoNotes[kNumDriverChannels];
+    
+    void                clearMonoNotes(int ch);
+    void                pushMonoNote(int ch, uint8_t note, uint8_t velo, uint32_t uniqueID);
+    void                removeMonoNote(int ch, uint32_t uniqueID);
+    bool                retriggerMonoNote(const MIDIEvt *noteOff);
+    void                startNoteOn(const MIDIEvt *evt);
+    // モノモードのボイスはチャンネルごとに固定。連携の枠ごとにずらす（枠 0 は ch & 7 のまま）
+    static int          monoVoiceOfChannel(int ch) { return ((ch & 0x0f) + LinkSlotOfChannel(ch)) & 0x07; }
     
     // RPN, NRPNなど内部的に呼び出される関数
     void                parseRPNLSB(int ch, int value);

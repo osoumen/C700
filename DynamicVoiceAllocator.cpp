@@ -30,7 +30,7 @@ void DynamicVoiceAllocator::VoiceStatusList::reset()
 		mSlots[i].isKeyOn = false;
 		mSlots[i].midiCh = 0;
 		mSlots[i].priority = 0;
-		mSlots[i].uniqueId = 0;
+		mSlots[i].uniqueId = UNIQUE_ID_NONE;
 		mSlots[i].timestamp = 0;
 	}
 	mTimeStamp = 0;
@@ -190,6 +190,27 @@ int	DynamicVoiceAllocator::VoiceStatusList::findWeakestVoice()
 }
 
 //-----------------------------------------------------------------------------
+int	DynamicVoiceAllocator::VoiceStatusList::findOldestVoiceWithId(int uniqueId, bool alloced)
+{
+	// uniqueId が一致し、確保済みかどうかが alloced と一致するボイスのうち、一番古いものを探す
+	// （発音数の上限の外も探す。上限を下げたときに外されたボイスはまだ鳴っていることがある）
+	int time_stamp_max = -1;
+	int v = VOICE_UNSET;
+	
+	for (int i=0; i<mNumSlots; ++i) {
+		if ((mSlots[i].uniqueId == uniqueId) &&
+			(mSlots[i].isAlloced == alloced)) {
+			int time_stamp = mTimeStamp - mSlots[i].timestamp;
+			if (time_stamp > time_stamp_max) {
+				v = i;
+				time_stamp_max = time_stamp;
+			}
+		}
+	}
+	return v;
+}
+
+//-----------------------------------------------------------------------------
 DynamicVoiceAllocator::DynamicVoiceAllocator() :
 mVoiceList(MAX_VOICE),
 mVoiceLimit(8),
@@ -209,7 +230,7 @@ void DynamicVoiceAllocator::Initialize(int voiceLimit)
 {
 	mVoiceLimit = voiceLimit;
 	mVoiceList.changeVoiceLimit(voiceLimit);
-	for (int i=0; i<16; i++) {
+	for (int i=0; i<MAX_CHANNELS; i++) {
 		mChNoteOns[i] = 0;
 		mChLimit[i] = 127;
 	}
@@ -218,7 +239,7 @@ void DynamicVoiceAllocator::Initialize(int voiceLimit)
 //-----------------------------------------------------------------------------
 void DynamicVoiceAllocator::Reset()
 {
-	for (int i=0; i<16; i++) {
+	for (int i=0; i<MAX_CHANNELS; i++) {
 		mChNoteOns[i] = 0;
 	}
 	mVoiceList.reset();
@@ -292,14 +313,20 @@ int DynamicVoiceAllocator::AllocVoice(int prio, int ch, int uniqueID, int forceV
 			}
 			
 			if (v == VOICE_UNSET) {
+				// 空きボイスが無ければ、Same Channel では同じチャンネルの音から、無ければ全ボイスから奪う
+				// （以前は else が無く、同じチャンネルの音を探した結果を全ボイスの結果で上書きしていた）
 				if (mAllocMode == ALLOC_MODE_SAMECH) {
 					v = mVoiceList.findWeakestVoiceInMidiCh(ch);
 				}
-				v = mVoiceList.findWeakestVoice();
-				mVoiceList.removeVoice(v);
-				*releasedCh = mVoiceList.getVoiceMidiCh(v);
-				// 止めたslotの分減らす
-				mChNoteOns[mVoiceList.getVoiceMidiCh(v)]--;
+				if (v == VOICE_UNSET) {
+					v = mVoiceList.findWeakestVoice();
+				}
+				if (v != VOICE_UNSET) {
+					mVoiceList.removeVoice(v);
+					*releasedCh = mVoiceList.getVoiceMidiCh(v);
+					// 止めたslotの分減らす
+					mChNoteOns[mVoiceList.getVoiceMidiCh(v)]--;
+				}
 			}
 		}
 	}
@@ -316,23 +343,28 @@ int DynamicVoiceAllocator::AllocVoice(int prio, int ch, int uniqueID, int forceV
 //-----------------------------------------------------------------------------
 int DynamicVoiceAllocator::ReleaseVoice(int relPrio, int ch, int uniqueID, int *relVo)
 {
-	int stops = 0;
-	
-	// uniqueIDが一致する発音のうちどれかを解放する
-	// TODO: 一番古いものを探す
-	for (int vo=0; vo<MAX_VOICE; ++vo) {
-		if (mVoiceList.getVoiceUniqueId(vo) == uniqueID) {
-			if (mVoiceList.isKeyOn(vo)) {
-				mVoiceList.changeState(vo, relPrio, 0, false);
-			}
-			mVoiceList.removeVoice(vo);
-			stops++;
-			mChNoteOns[ch]--;
-			*relVo = vo;
-			break;  // ２重鳴りはホストに任せる
-		}
+	// uniqueIDが一致する確保済みのボイスのうち、一番古いものを解放する（同じノートが重なっていたら先に鳴った方から）。
+	// 確保済みかどうかを見ずに番号順に探していたときは、キーオン前に解放された（8ms より短い）ノートのボイスに
+	// uniqueId が残っていて、次の同じノートのノートオフでそちらを解放してしまい、鳴っている方が止まらなかった
+	int vo = mVoiceList.findOldestVoiceWithId(uniqueID, true);
+	if (vo != VOICE_UNSET) {
+		mVoiceList.changeState(vo, relPrio, UNIQUE_ID_NONE, false);
+		mVoiceList.removeVoice(vo);
+		mChNoteOns[ch]--;
+		*relVo = vo;
+		return 1;
 	}
-	return stops;
+	
+	// 確保済みのボイスに無ければ、発音数の上限を下げたときに外された（まだ鳴っている）ボイスを止める。
+	// ChangeVoiceLimit は外したボイスの分を mChNoteOns から引いていないので、ここで引く
+	vo = mVoiceList.findOldestVoiceWithId(uniqueID, false);
+	if (vo != VOICE_UNSET) {
+		mVoiceList.changeState(vo, relPrio, UNIQUE_ID_NONE, false);
+		mChNoteOns[ch]--;
+		*relVo = vo;
+		return 1;
+	}
+	return 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -342,12 +374,14 @@ bool DynamicVoiceAllocator::ReleaseAllVoices(int ch)
 	
 	for (int vo=0; vo<MAX_VOICE; ++vo) {
 		if (mVoiceList.getVoiceMidiCh(vo) == ch) {
-			if (mVoiceList.isKeyOn(vo)) {
-				mVoiceList.changeState(vo, 0, 0, false);
+			// 発音数は、確保済みのボイスか、上限を下げたときに外された（まだ鳴っている）ボイスの分だけ減らす
+			// （以前は空いているボイスの分も減らしていて、発音数の表示がずれた）
+			if (mVoiceList.isAlloced(vo) || mVoiceList.getVoiceUniqueId(vo) != UNIQUE_ID_NONE) {
+				mChNoteOns[ch]--;
+				stoped = true;
 			}
+			mVoiceList.changeState(vo, 0, UNIQUE_ID_NONE, false);
 			mVoiceList.removeVoice(vo);
-			stoped = true;
-			mChNoteOns[ch]--;
 		}
 	}
 	return stoped;
@@ -356,19 +390,19 @@ bool DynamicVoiceAllocator::ReleaseAllVoices(int ch)
 //-----------------------------------------------------------------------------
 void DynamicVoiceAllocator::SetChLimit(int ch, int value)
 {
-	mChLimit[ch & 0xf] = value;
+	mChLimit[ch & (MAX_CHANNELS - 1)] = value;
 }
 
 //-----------------------------------------------------------------------------
 int DynamicVoiceAllocator::GetChLimit(int ch)
 {
-	return mChLimit[ch & 0xf];
+	return mChLimit[ch & (MAX_CHANNELS - 1)];
 }
 
 //-----------------------------------------------------------------------------
 int DynamicVoiceAllocator::GetNoteOns(int ch)
 {
-	return mChNoteOns[ch & 0xf];
+	return mChNoteOns[ch & (MAX_CHANNELS - 1)];
 }
 
 //-----------------------------------------------------------------------------

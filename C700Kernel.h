@@ -1,4 +1,4 @@
-/*
+﻿/*
  *  C700Kernel.h
  *  C700
  *
@@ -28,8 +28,8 @@ public:
         mSampleRate = samplerate;
         mDriver.SetSampleRate(samplerate);
     }
-	void			SetTempo( double tempo );       // ���t���[��Render���ĂԑO�ɌĂяo��
-    void            SetCurrentSampleInTimeLine( double currentSample ); // ���t���[��Render���ĂԑO�ɌĂяo��
+	void			SetTempo( double tempo );       // 毎フレームRenderを呼ぶ前に呼び出す
+    void            SetCurrentSampleInTimeLine( double currentSample ); // 毎フレームRenderを呼ぶ前に呼び出す
     void            SetIsPlaying( bool isPlaying );
 	virtual float	GetParameter( int id );
 	virtual bool	SetParameter( int id, float value );
@@ -92,13 +92,33 @@ public:
     int             CreatePGDataDic(CFDictionaryRef *data, int pgnum);
     bool            RestorePropertyFromDict(CFDictionaryRef dict, const PropertyDescription &prop);
     void            RestorePGDataDic(CFPropertyListRef data, int pgnum);
-#else
+
+    // AU版の保存と復元。パラメータ（"data"キー）はAUBaseが扱うので、ここでは音色と曲ごとの設定だけを扱う
+    void            SaveStateToDict(CFMutableDictionaryRef dict);
+    void            RestoreStateFromDict(CFDictionaryRef dict);
+#endif
     bool            SetPGDataToChunk(ChunkReader *chunk, int pgnum);
     int             GetPGChunkSize( int pgnum );
     bool            RestorePGDataFromChunk( ChunkReader *chunk, int pgnum );
-#endif
+
+    // VST版のチャンク形式（fxb/fxpと同じ）での保存と復元。ホストに依存しない
+    // パラメータは正規化値(0～1)で保存する。realParamValuesがtrueなら実際の値で保存する（新しい保存形式用）
+    // 返したChunkReaderは呼び出し側でdeleteする
+    ChunkReader     *CreateStateChunk( bool isPreset, bool realParamValues=false );
+    // パラメータはsetParamを通して設定する（ホスト側の通知などを行わせるため）
+    // 値は保存されていたまま（VST版の形式なら正規化値）渡す
+    void            RestoreStateChunk( const void *data, int byteSize, bool isPreset,
+                                       void (*setParam)(int paramID, float value, void *userData), void *userData );
 	void			BeginRestorePGData() { mInRestoreParameters = true; }
 	void			EndRestorePGData() { mInRestoreParameters = false; }
+    // Omniモード。MIDIのチャンネルを1chにするのはプラグイン側（C700Plugin::HandleMidi）
+    bool    IsOmniMode() const { return mOmniMode; }
+    // Multi Bankの実際の設定。OmniモードではB〜Dは使わない
+    bool    IsMultiBankOn(int bank) const;
+    // 実機（メインスレッドから呼ぶ）。連携の子は親に譲るため使わないようにする
+	bool	IsHwAvailable() { return mDriver.GetDsp()->IsHwAvailable(); }
+	void	SetHwEnabled(bool enable) { mDriver.GetDsp()->SetHwEnabled(enable); }
+	void	RetryHw() { mDriver.GetDsp()->RetryHw(); }
     
 private:
 	int		GetTotalRAM();
@@ -108,16 +128,20 @@ private:
 	void (*parameterSetFunc) (int paramID, float value, void* userData);
 	void	*paramSetUserData;
 	
-	int					mEditProg;		// �ҏW���̃v���O����No.
-	int					mEditChannel;	// �ҏW���̃`�����l��
+	int					mEditProg;		// 編集中のプログラムNo.
+	int					mEditChannel;	// 編集中のチャンネル
+	bool				mOmniMode = false;	// 全MIDIchを1chとして扱い、Multi BankはAだけを使う
+	float				mUIScale = 1.0f;	// GUIの拡大率（初期設定に保存する）
+	bool				mInRestoreGlobal = false;	// 初期設定の読み込み中
+	void				ApplyMultiModes();
 	double				mTempo;
-	// MIDI�`�����l���m�[�g�ʔ�����
+	// MIDIチャンネルノート別発音数
 	int					mOnNotes[16];
 	int					mMaxNote[16];
 	int					mTotalOnNotes;
 	
 	InstParams			mVPset[128];
-	// �G�R�[
+	// エコー
 	float				mFilterBand[5];
     
 	C700Driver      mDriver;

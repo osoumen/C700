@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  DataBuffer.cpp
  *  C700
  *
@@ -84,7 +84,7 @@ DataBuffer::DataBuffer( const char *path )
     CFRelease( filestream );
 	CFRelease( url );
 #else
-	// WindowsŠÂ‹«‚Ìƒtƒ@ƒCƒ‹“Ç‚İ‚İˆ—
+	// Windowsç’°å¢ƒã®ãƒ•ã‚¡ã‚¤ãƒ«èª­ã¿è¾¼ã¿å‡¦ç†
 	HANDLE	hFile;
 	
     unsigned char   readBuf[65536];
@@ -264,9 +264,9 @@ void DataBuffer::RestoreState(const DataBufferState &state)
 //-----------------------------------------------------------------------------
 bool DataBuffer::WriteToFile(const char *path)
 {
-    // Buffer ‚É‚ ‚éƒf[ƒ^‚ğw’è‚µ‚½ƒtƒ@ƒCƒ‹ƒpƒX‚É‘‚«‚Ş
+    // Buffer ã«ã‚ã‚‹ãƒ‡ãƒ¼ã‚¿ã‚’æŒ‡å®šã—ãŸãƒ•ã‚¡ã‚¤ãƒ«ãƒ‘ã‚¹ã«æ›¸ãè¾¼ã‚€
     
-	// eƒtƒHƒ‹ƒ_‚ª‘¶İ‚µ‚È‚¯‚ê‚Îì¬‚·‚é
+	// è¦ªãƒ•ã‚©ãƒ«ãƒ€ãŒå­˜åœ¨ã—ãªã‘ã‚Œã°ä½œæˆã™ã‚‹
 	createParentfolder(path);
 
 #if MAC
@@ -303,7 +303,7 @@ void createParentfolder(const char *path)
 	WIN32_FIND_DATA stat;
 	HANDLE handle = FindFirstFile(directory, &stat);
 	if (stat.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-		// eƒtƒHƒ‹ƒ_‚Í‘¶İ‚·‚é
+		// è¦ªãƒ•ã‚©ãƒ«ãƒ€ã¯å­˜åœ¨ã™ã‚‹
 		return;
 	}
 	if (strncmp(path, directory, PATH_LEN_MAX) == 0) {
@@ -322,7 +322,7 @@ void createParentfolder(const char *path)
 	struct stat m;
 	stat(directory, &m);
 	if (S_ISDIR(m.st_mode)) {
-		// eƒtƒHƒ‹ƒ_‚Í‘¶İ‚·‚é
+		// è¦ªãƒ•ã‚©ãƒ«ãƒ€ã¯å­˜åœ¨ã™ã‚‹
 		return;
 	}
 	if (strncmp(path, directory, PATH_LEN_MAX) == 0) {

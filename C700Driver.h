@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  C700Driver.h
  *  C700
  *
@@ -45,7 +45,7 @@ public:
 		bool			reg_pmod;
         float           pitch;
 		
-		//int				ar,dr,sl,sr,vol_l,vol_r;    // ƒ~ƒ‰[
+		//int				ar,dr,sl,sr,vol_l,vol_r;    // ãƒŸãƒ©ãƒ¼
         int             vol_l,vol_r;
 		
 		int				velo;
@@ -53,11 +53,11 @@ public:
         int             expression;
         int             pan;
         int             srcn;
-        //unsigned char	*brrdata;    // ƒ~ƒ‰[
-		//uint32_t	loopPoint;    // ƒ~ƒ‰[
-		//bool			loop;    // ƒ~ƒ‰[
+        //unsigned char	*brrdata;    // ãƒŸãƒ©ãƒ¼
+		//uint32_t	loopPoint;    // ãƒŸãƒ©ãƒ¼
+		//bool			loop;    // ãƒŸãƒ©ãƒ¼
         
-		//bool			echoOn;    // ƒ~ƒ‰[
+		//bool			echoOn;    // ãƒŸãƒ©ãƒ¼
         bool            non;
         
         Portament_Linear porta;
@@ -83,13 +83,14 @@ public:
     
     // global params
 	void		SetVoiceLimit( int value );
-	void		SetPBRange( float value );
+	void		SetPBRange( float value, int slot = 0 );
+	void		SetGain( float db, int slot = 0 );   // ã‚¤ãƒ³ã‚¹ã‚¿ãƒ³ã‚¹ï¼ˆæ ï¼‰ã®éŸ³é‡ [dB]
 	void		SetEngineType( engine_type type );
     void        SetVoiceAllocMode( voicealloc_mode mode );
     void        SetFastReleaseAsKeyOff( bool value );
-	void		SetMultiMode( int bank, bool value );
-	bool		GetMultiMode( int bank ) const;
-	void		SetVelocityMode( velocity_mode value );
+	void		SetMultiMode( int bank, bool value, int slot = 0 );
+	bool		GetMultiMode( int bank, int slot = 0 ) const;
+	void		SetVelocityMode( velocity_mode value, int slot = 0 );
 	void		SetVibFreq( int ch, float value );
 	void		SetVibDepth( int ch, float value );
 	void		SetMainVol_L( int value );
@@ -110,14 +111,19 @@ public:
 	void		SetSampleRate( double samplerate );
 	    
 	void		Process( unsigned int frames, float *output[2] );
-	int			GetKeyMap( int bank, int key ) const { return mKeyMap[bank][key]; }
-	const InstParams	*getVP(int pg) const { return &mVPset[pg]; }
-	void		SetVPSet( InstParams *vp );
+	int			GetKeyMap( int bank, int key, int slot = 0 ) const { return mKeyMap[slot][bank][key]; }
+	const InstParams	*getVP(int pg, int slot = 0) const { return &mVPset[slot][pg]; }
+	void		SetVPSet( InstParams *vp, int slot = 0 );
+    // æ ã®éŸ³è‰²ã®è¡¨ã ã‘ã‚’å·®ã—æ›¿ãˆã‚‹ï¼ˆãƒãƒ£ãƒ³ãƒãƒ«ã®çŠ¶æ…‹ã¯å¤‰ãˆãªã„ï¼‰ã€‚NULL ãªã‚‰ãã®æ ã¯é³´ã‚‰ã•ãªã„
+    void        ReplaceVPSet( const InstParams *vp, int slot ) { mVPset[slot] = vp; }
+    // æ  slot ã®ãƒ—ãƒ­ã‚°ãƒ©ãƒ  prog ã®æ³¢å½¢ã‚’ç½®ã DIR ã®ç•ªå·ã€‚é€£æºã—ã¦ã„ãªã‘ã‚Œã°ãƒ—ãƒ­ã‚°ãƒ©ãƒ ç•ªå·ã¨åŒã˜
+    void        SetSrcn( int slot, int prog, int srcn ) { mSrcnMap[slot][prog] = srcn; }
+    int         GetSrcn( int slot, int prog ) const { return mSrcnMap[slot][prog]; }
     
     void        SetEventDelayClocks(int clocks);
     double      GetProcessDelayTime();
 
-	void		RefreshKeyMap(void);
+	void		RefreshKeyMap(int slot = 0);
     
     C700DSP*    GetDsp() { return &mDSP; }
     
@@ -125,13 +131,17 @@ protected:
     virtual int         getKeyOnPriority(int ch, int note);
     virtual int         getReleasePriority(int ch, int note);
     virtual bool        isMonoMode(int ch, int note);
+    virtual bool        isMonoLegato(int ch, int note);
     virtual bool        isPatchLoaded(int ch, int note);
 
 private:
+    // ãƒ¦ãƒ¼ã‚¶ãƒ¼ãŒè¨­å®šã—ãŸ Delay Timeï¼ˆãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ã®å€¤ï¼‰ã€‚DSP ã«ã¯ã€ã‚¨ã‚³ãƒ¼é ˜åŸŸãŒæ³¢å½¢é ˜åŸŸã«é‡ãªã‚‰ãªã„å€¤ã«ç¸®ã‚ã¦æ¸¡ã™ï¼ˆapplyDelayTimeï¼‰
+    int                 mRequestedDelayTime;
+    void                applyDelayTime();
 	static const int    INTERNAL_CLOCK = 32000;
     static const int    CYCLES_PER_SAMPLE = 21168;
-    static const int    PORTAMENT_CYCLE_SAMPLES = 32;  // ƒ|ƒ‹ƒ^ƒƒ“ƒgˆ—‚ğs‚¤ƒTƒ“ƒvƒ‹”(32kHzŠ·Z)
-    static const int    PITCH_CYCLE_SAMPLES = 32;  // ƒsƒbƒ`•ÏX‚ğs‚¤ƒTƒ“ƒvƒ‹”(32kHzŠ·Z)
+    static const int    PORTAMENT_CYCLE_SAMPLES = 32;  // ãƒãƒ«ã‚¿ãƒ¡ãƒ³ãƒˆå‡¦ç†ã‚’è¡Œã†ã‚µãƒ³ãƒ—ãƒ«æ•°(32kHzæ›ç®—)
+    static const int    PITCH_CYCLE_SAMPLES = 32;  // ãƒ”ãƒƒãƒå¤‰æ›´ã‚’è¡Œã†ã‚µãƒ³ãƒ—ãƒ«æ•°(32kHzæ›ç®—)
     static const int    CLOCKS_PER_SAMPLE = 32;
     
     enum RegLogEvtType {
@@ -148,32 +158,40 @@ private:
 	double              mSampleRate;
 	
 	int                 mProcessFrac;
-	int                 mProcessbuf[2][16];		//ƒŠƒTƒ“ƒvƒŠƒ“ƒO—pƒoƒbƒtƒ@
-	int                 mProcessbufPtr;			//ƒŠƒTƒ“ƒvƒŠƒ“ƒO—pƒoƒbƒtƒ@‘‚«‚İˆÊ’u
+	int                 mProcessbuf[2][16];		//ãƒªã‚µãƒ³ãƒ—ãƒªãƒ³ã‚°ç”¨ãƒãƒƒãƒ•ã‚¡
+	int                 mProcessbufPtr;			//ãƒªã‚µãƒ³ãƒ—ãƒªãƒ³ã‚°ç”¨ãƒãƒƒãƒ•ã‚¡æ›¸ãè¾¼ã¿ä½ç½®
 	
     MutexObject         mREGLOGEvtMtx;
-    std::list<RegLogEvt> mREGLOGEvt;			//ƒŒƒWƒXƒ^ƒƒO‚Ì‚½‚ß‚ÌƒLƒ…[
+    std::list<RegLogEvt> mREGLOGEvt;			//ãƒ¬ã‚¸ã‚¹ã‚¿ãƒ­ã‚°ã®ãŸã‚ã®ã‚­ãƒ¥ãƒ¼
     
-    int                 mKeyOnFlag; // Ÿ‚ÌProcess‚ÅKeyOn‚·‚é
-    int                 mKeyOffFlag; // Ÿ‚ÌProcess‚ÅKeyOff‚·‚é
-    int                 mEchoOnFlag; // Ÿ‚ÌProcess‚ÅEchoOn‚·‚é
-    int                 mPMOnFlag; // Ÿ‚ÌProcess‚ÅPMOn‚·‚é
-    int                 mNoiseOnFlag; // Ÿ‚ÌProcess‚ÅNoiseOn‚·‚é
+    int                 mKeyOnFlag; // æ¬¡ã®Processã§KeyOnã™ã‚‹
+    int                 mKeyOffFlag; // æ¬¡ã®Processã§KeyOffã™ã‚‹
+    int                 mEchoOnFlag; // æ¬¡ã®Processã§EchoOnã™ã‚‹
+    int                 mPMOnFlag; // æ¬¡ã®Processã§PMOnã™ã‚‹
+    int                 mNoiseOnFlag; // æ¬¡ã®Processã§NoiseOnã™ã‚‹
 	
-	bool                mDrumMode[NUM_BANKS];
-	velocity_mode       mVelocityMode;
-    uint32_t            mCCChangeFlg[16];
-    InstParams          mChannnelInst[16];
-    float               mPortaStartPitch[16];
-    float               mChPortaTc[16];
+    // ä»¥ä¸‹ã® [kNumLinkSlots] ã¯è¤‡æ•°ã‚¤ãƒ³ã‚¹ã‚¿ãƒ³ã‚¹ã®é€£æºã®æ ã”ã¨ï¼ˆé€£æºã—ã¦ã„ãªã‘ã‚Œã°æ  0 ã ã‘ã‚’ä½¿ã†ï¼‰ã€‚
+    // [kNumDriverChannels] ã¯ãƒãƒ£ãƒ³ãƒãƒ«ã”ã¨ï¼ˆæ  Ã— 16 + MIDI chï¼‰
+	bool                mDrumMode[kNumLinkSlots][NUM_BANKS];
+	velocity_mode       mVelocityMode[kNumLinkSlots];
+	int                 mGain[kNumLinkSlots];          // æ ã”ã¨ã®éŸ³é‡ã€‚4096 ãŒ 0dB
+    float               mVibFreq[kNumLinkSlots];    // Vib.Rateï¼ˆãƒãƒ¼ãƒˆã‚ªãƒ³ã§ãƒœã‚¤ã‚¹ã«è¨­å®šã™ã‚‹ï¼‰
+    float               mVibDepth[kNumLinkSlots];
+    bool                mVibFreqSet[kNumLinkSlots];
+    bool                mVibDepthSet[kNumLinkSlots];
+    uint32_t            mCCChangeFlg[kNumDriverChannels];
+    InstParams          mChannnelInst[kNumDriverChannels];
+    float               mPortaStartPitch[kNumDriverChannels];
+    float               mChPortaTc[kNumDriverChannels];
     
-    int                 mPortamentCount;        // DSPˆ—‚ª1ƒTƒ“ƒvƒ‹o—Í‚³‚ê‚é–ˆ‚ÉƒJƒEƒ“ƒg‚³‚êAƒ|ƒ‹ƒ^ƒƒ“ƒgˆ—‚³‚ê‚é‚ÆPORTAMENT_CYCLE_SAMPLES Œ¸‚ç‚·
-    int                 mPitchCount[kMaximumVoices];// DSPˆ—‚ª1ƒTƒ“ƒvƒ‹o—Í‚³‚ê‚é–ˆ‚ÉƒJƒEƒ“ƒg‚³‚êAƒsƒbƒ`•ÏX‚³‚ê‚é‚ÆPITCH_CYCLE_SAMPLES Œ¸‚ç‚·Aƒm[ƒgƒIƒ“‚É‚à0‚É‚·‚é
+    int                 mPortamentCount;        // DSPå‡¦ç†ãŒ1ã‚µãƒ³ãƒ—ãƒ«å‡ºåŠ›ã•ã‚Œã‚‹æ¯ã«ã‚«ã‚¦ãƒ³ãƒˆã•ã‚Œã€ãƒãƒ«ã‚¿ãƒ¡ãƒ³ãƒˆå‡¦ç†ã•ã‚Œã‚‹ã¨PORTAMENT_CYCLE_SAMPLES æ¸›ã‚‰ã™
+    int                 mPitchCount[kMaximumVoices];// DSPå‡¦ç†ãŒ1ã‚µãƒ³ãƒ—ãƒ«å‡ºåŠ›ã•ã‚Œã‚‹æ¯ã«ã‚«ã‚¦ãƒ³ãƒˆã•ã‚Œã€ãƒ”ãƒƒãƒå¤‰æ›´ã•ã‚Œã‚‹ã¨PITCH_CYCLE_SAMPLES æ¸›ã‚‰ã™ã€ãƒãƒ¼ãƒˆã‚ªãƒ³æ™‚ã«ã‚‚0ã«ã™ã‚‹
 
-    int                 mEventDelayClocks;      // “®ì’x‰„ƒNƒƒbƒN
+    int                 mEventDelayClocks;      // å‹•ä½œé…å»¶ã‚¯ãƒ­ãƒƒã‚¯
 	
-	int                 mKeyMap[NUM_BANKS][128];	//ŠeƒL[‚É‘Î‰‚·‚éƒvƒƒOƒ‰ƒ€No.
-	const InstParams    *mVPset;
+	int                 mKeyMap[kNumLinkSlots][NUM_BANKS][128];	//å„ã‚­ãƒ¼ã«å¯¾å¿œã™ã‚‹ãƒ—ãƒ­ã‚°ãƒ©ãƒ No.
+	const InstParams    *mVPset[kNumLinkSlots];
+    int                 mSrcnMap[kNumLinkSlots][128];
     
     MemManager          mMemManager;
     C700DSP             mDSP;
@@ -181,10 +199,12 @@ private:
     
     int                 mVoiceLimit;
     bool                mIsAccurateMode;
-    bool                mFastReleaseAsKeyOff;   // sustainmode‚Åsr=31‚Ìê‡ƒL[ƒIƒt‚Åˆ—‚·‚é
+    bool                mFastReleaseAsKeyOff;   // sustainmodeã§sr=31ã®å ´åˆã‚­ãƒ¼ã‚ªãƒ•ã§å‡¦ç†ã™ã‚‹
     
     
-    const InstParams	*getMappedVP(int bank, int key) const { return &mVPset[mKeyMap[bank][key]]; }
+    // ãƒãƒ£ãƒ³ãƒãƒ«ã®æ ã®éŸ³è‰²ã®è¡¨ã€‚ã¾ã ç„¡ã‘ã‚Œã°æ  0 ã®ã‚‚ã®
+    const InstParams    *slotVPset(int ch) const { const InstParams *vp = mVPset[LinkSlotOfChannel(ch)]; return vp ? vp : mVPset[0]; }
+    const InstParams	*getMappedVP(int slot, int bank, int key) const { return &mVPset[slot][mKeyMap[slot][bank][key]]; }
     InstParams          getChannelVP(int ch, int note);
     
     bool                doRegLogEvents( const RegLogEvt *evt );
@@ -206,11 +226,12 @@ private:
     virtual void        handlePitchBend( int ch, sint16_t pitchbend );
 
     // control changes
-    // change=ƒvƒŠƒZƒbƒgƒpƒ‰ƒ[ƒ^‚Ì•ÏX
-    // set=‚»‚êˆÈŠO‚Ìˆê”Ê“I‚ÈƒRƒ“ƒgƒ[ƒ‹ƒ`ƒFƒ“ƒW
-    // CC‚Å‚¢‚¶‚ê‚é‚Ì‚ÍƒŠƒAƒ‹ƒ^ƒCƒ€ƒRƒ“ƒgƒ[ƒ‹‚ª•K—v‚È‚à‚Ì‚ª’†S‚ÅA‘SƒvƒŠƒZƒbƒgƒpƒ‰ƒ[ƒ^‚Å‚Í‚È‚¢
-    // ƒm[ƒgƒIƒ“–ˆ‚ÉØ‚è‘Ö‚í‚ê‚Î—Ç‚¢‚à‚Ì‚ÍKernel‚ÅVoiceParam‚ğ’¼Ú‘‚«Š·‚¦‚é‚æ‚¤‚É‚È‚Á‚Ä‚¢‚é
+    // change=ãƒ—ãƒªã‚»ãƒƒãƒˆãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ã®å¤‰æ›´
+    // set=ãã‚Œä»¥å¤–ã®ä¸€èˆ¬çš„ãªã‚³ãƒ³ãƒˆãƒ­ãƒ¼ãƒ«ãƒã‚§ãƒ³ã‚¸
+    // CCã§ã„ã˜ã‚Œã‚‹ã®ã¯ãƒªã‚¢ãƒ«ã‚¿ã‚¤ãƒ ã‚³ãƒ³ãƒˆãƒ­ãƒ¼ãƒ«ãŒå¿…è¦ãªã‚‚ã®ãŒä¸­å¿ƒã§ã€å…¨ãƒ—ãƒªã‚»ãƒƒãƒˆãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ã§ã¯ãªã„
+    // ãƒãƒ¼ãƒˆã‚ªãƒ³æ¯ã«åˆ‡ã‚Šæ›¿ã‚ã‚Œã°è‰¯ã„ã‚‚ã®ã¯Kernelã§VoiceParamã‚’ç›´æ¥æ›¸ãæ›ãˆã‚‹ã‚ˆã†ã«ãªã£ã¦ã„ã‚‹
     virtual void		handleAllNotesOff();
+    virtual void		handleAllNotesOffInSlot(int slot);
     virtual void		handleAllSoundOff(int ch);
     virtual void		handleResetAllControllers(int ch);
     

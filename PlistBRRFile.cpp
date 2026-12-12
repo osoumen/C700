@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  *  PlistBRRFile.cpp
  *  C700
  *
@@ -33,10 +33,10 @@ bool PlistBRRFile::Load()
 		CFRelease(mPropertydata);
 	}
 	if ( mPath == NULL ) return false;
-	//CFURL‚ğì¬
+	//CFURLã‚’ä½œæˆ
 	CFURLRef	path = CFURLCreateFromFileSystemRepresentation(NULL, (UInt8*)mPath, strlen(mPath), false);
 	
-	//•Û‘¶‚³‚ê‚½ƒpƒbƒ`(.brrƒtƒ@ƒCƒ‹)‚Ì“Ç‚İ‚İ
+	//ä¿å­˜ã•ã‚ŒãŸãƒ‘ãƒƒãƒ(.brrãƒ•ã‚¡ã‚¤ãƒ«)ã®èª­ã¿è¾¼ã¿
 	CFReadStreamRef	filestream = CFReadStreamCreateWithFile(NULL, path);
 	if (CFReadStreamOpen(filestream)) {
 		CFPropertyListFormat	format = kCFPropertyListBinaryFormat_v1_0;
@@ -63,10 +63,10 @@ bool PlistBRRFile::Write()
 	if ( IsLoaded() == false ) return false;
 	if ( mPath == NULL ) return false;
 	
-	//CFURL‚ğì¬
+	//CFURLã‚’ä½œæˆ
 	CFURLRef	savefile = CFURLCreateFromFileSystemRepresentation(NULL, (UInt8*)mPath, strlen(mPath), false);
 
-	//ƒoƒCƒiƒŠŒ`®‚É•ÏŠ·
+	//ãƒã‚¤ãƒŠãƒªå½¢å¼ã«å¤‰æ›
 	CFWriteStreamRef	filestream = CFWriteStreamCreateWithFile(NULL,savefile);
 	if (CFWriteStreamOpen(filestream)) {
 		CFPropertyListWrite(mPropertydata,filestream,kCFPropertyListBinaryFormat_v1_0,0,NULL);

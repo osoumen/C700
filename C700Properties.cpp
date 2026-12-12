@@ -1,4 +1,4 @@
-//
+﻿//
 //  C700Properties.cpp
 //  C700
 //
@@ -1004,6 +1004,44 @@ PropertyDescription sPropertyDescription[] = {
         false,                                  // saveToGlobal
         "sr2",                                  // savekey
         31,                                     // defalutValue
+    },
+    {
+        // 保存されていない（この項目より前の）データはPolyモード。新しく起動したときはOmniモード（C700Kernelのコンストラクタ）
+        kAudioUnitCustomProperty_OmniMode,      // propId
+        sizeof(int),                            // outDataSize
+        false,                                  // outWritable
+        propertyDataTypeInt32,                  // dataType
+        false,                                  // readOnly
+        false,                                  // saveToProg
+        true,                                   // saveToSong
+        false,                                  // saveToGlobal
+        "omnimode",                             // savekey
+        0,                                      // defalutValue
+    },
+    {
+        // GUIの拡大率。曲には保存せず、初期設定（C700.settings）に保存する
+        kAudioUnitCustomProperty_UIScale,       // propId
+        sizeof(float),                          // outDataSize
+        false,                                  // outWritable
+        propertyDataTypeFloat32,                // dataType
+        false,                                  // readOnly
+        false,                                  // saveToProg
+        false,                                  // saveToSong
+        true,                                   // saveToGlobal
+        "",                                     // savekey
+    },
+    {
+        // 保存されていない（この項目より前の）データはレガート（以前の動作）
+        kAudioUnitCustomProperty_MonoLegato,    // propId
+        sizeof(bool),                           // outDataSize
+        false,                                  // outWritable
+        propertyDataTypeBool,                   // dataType
+        false,                                  // readOnly
+        true,                                   // saveToProg
+        false,                                  // saveToSong
+        false,                                  // saveToGlobal
+        "monolegato",                           // savekey
+        1,                                      // defalutValue
     }
 };
 

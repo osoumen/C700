@@ -125,7 +125,7 @@ MidiDriverBase::MidiDriverBase(int maxVoices)
 {
     MutexInit(mMIDIEvtMtx);
     
-    for (int i=0; i<16; i++) {
+    for (int i=0; i<kNumDriverChannels; i++) {
         mChStat[i].prog = 0;
         mChStat[i].pitchBend = 0;
         mChStat[i].vibDepth = 0;
@@ -147,6 +147,10 @@ MidiDriverBase::MidiDriverBase(int maxVoices)
     }
     
     mNoteOffIntervalCycles = 0;
+    mMonoNoteStack = true;
+    for (int i=0; i<kNumDriverChannels; i++) {
+        clearMonoNotes(i);
+    }
     
     mVoiceManager.Initialize(maxVoices);
     
@@ -163,6 +167,9 @@ MidiDriverBase::~MidiDriverBase()
 void MidiDriverBase::Reset()
 {
     mVoiceManager.Reset();
+    for (int i=0; i<kNumDriverChannels; i++) {
+        clearMonoNotes(i);
+    }
     handleAllNotesOff();    // コンストラクタ内ではサブクラスのは呼ばれない
 }
 
@@ -170,6 +177,7 @@ void MidiDriverBase::Reset()
 void MidiDriverBase::AllSoundOff(int ch)
 {
     mVoiceManager.ReleaseAllVoices(ch);
+    clearMonoNotes(ch);
     handleAllSoundOff(ch);
 }
 
@@ -194,7 +202,33 @@ void MidiDriverBase::ResetAllControllers(int ch)
 void MidiDriverBase::AllNotesOff()
 {
     mVoiceManager.Reset();
+    for (int i=0; i<kNumDriverChannels; i++) {
+        clearMonoNotes(i);
+    }
     handleAllNotesOff();
+}
+
+//-----------------------------------------------------------------------------
+void MidiDriverBase::AllNotesOffInSlot(int ch)
+{
+    const int slot = LinkSlotOfChannel(ch);
+    bool othersHaveNotes = false;
+    for (int c=0; c<kNumDriverChannels; c++) {
+        if (LinkSlotOfChannel(c) != slot && mVoiceManager.GetNoteOns(c) > 0) {
+            othersHaveNotes = true;
+            break;
+        }
+    }
+    if (!othersHaveNotes) {
+        AllNotesOff();
+        return;
+    }
+    // 他の枠の音は残し、この枠のチャンネルのボイスだけを止める
+    for (int c=slot * kChannelsPerSlot; c<(slot + 1) * kChannelsPerSlot; c++) {
+        mVoiceManager.ReleaseAllVoices(c);
+        clearMonoNotes(c);
+    }
+    handleAllNotesOffInSlot(slot);
 }
 
 //-----------------------------------------------------------------------------
@@ -255,15 +289,21 @@ bool MidiDriverBase::doImmediateEvents( const MIDIEvt *evt )
             handled = false;
         }
         else {
-            int	stops=0;
+            // 押さえているノートから外す（モードを切り替えた後でも残らないように、常に外す）
+            removeMonoNote(evt->ch, evt->uniqueID);
             
-            // 再生中なら停止する
-            // 再生中でも未再生でも同じ処理で止められるはず
-            int             vo=-1;
-            stops = mVoiceManager.ReleaseVoice(getReleasePriority(evt->ch, evt->data1), evt->ch, evt->uniqueID, &vo);
-            if (stops > 0) {
-                handleNoteOff( evt, vo );
-                //mChStat[evt->ch].noteOns -= stops;
+            // モノモードで鳴っている音を離したときは、まだ押さえているノートがあればそれを鳴らす
+            if (!retriggerMonoNote(evt)) {
+                int	stops=0;
+                
+                // 再生中なら停止する
+                // 再生中でも未再生でも同じ処理で止められるはず
+                int             vo=-1;
+                stops = mVoiceManager.ReleaseVoice(getReleasePriority(evt->ch, evt->data1), evt->ch, evt->uniqueID, &vo);
+                if (stops > 0) {
+                    handleNoteOff( evt, vo );
+                    //mChStat[evt->ch].noteOns -= stops;
+                }
             }
         }
     }
@@ -271,28 +311,10 @@ bool MidiDriverBase::doImmediateEvents( const MIDIEvt *evt )
         // ノートオフとレジスタログ以外のイベントは全て遅延実行する
         MIDIEvt dEvt = *evt;
         dEvt.toWaitCycles = GetNoteOffIntervalCycles();
+        dEvt.vo = 0;   // ボイスを確保できなかったときは 0（以前と同じ。doDelayedEvents で uniqueID が合わずに捨てられる）
         
         if (dEvt.type == NOTE_ON) {
-			//波形データが存在しない場合は、ここでキャンセル
-			if (isPatchLoaded(dEvt.ch, dEvt.data1)) {
-				bool legato = false;
-				//ボイスを確保して再生準備状態にする
-				int	v = isMonoMode(dEvt.ch, dEvt.data1) ? (dEvt.ch & 0x07):-1;
-				
-				int releasedCh;
-				v = mVoiceManager.AllocVoice(getKeyOnPriority(dEvt.ch, dEvt.data1), dEvt.ch, dEvt.uniqueID,
-											 v, &releasedCh, &legato);
-				if (legato) {
-					dEvt.setLegato();  // レガートフラグ
-				}
-				
-				if (v != -1) {
-					handleNoteOnFirst(v, dEvt.ch, dEvt.data1, dEvt.data2, legato, releasedCh);
-					// 上位4bitに確保したボイス番号を入れる
-					dEvt.setAllocedVo(v);
-				}
-				mDelayedEvt.push_back(dEvt);
-			}
+            startNoteOn(&dEvt);
         }
 		else {
 			mDelayedEvt.push_back(dEvt);
@@ -301,6 +323,118 @@ bool MidiDriverBase::doImmediateEvents( const MIDIEvt *evt )
     }
     
     return handled;
+}
+
+//-----------------------------------------------------------------------------
+void MidiDriverBase::startNoteOn( const MIDIEvt *evt )
+{
+    MIDIEvt dEvt = *evt;
+    
+    //波形データが存在しない場合は、ここでキャンセル
+    if (!isPatchLoaded(dEvt.ch, dEvt.data1)) {
+        return;
+    }
+    
+    const bool mono = isMonoMode(dEvt.ch, dEvt.data1);
+    if (mono && mMonoNoteStack) {
+        pushMonoNote(dEvt.ch, dEvt.data1, dEvt.data2, dEvt.uniqueID);
+    }
+    
+    bool legato = false;
+    //ボイスを確保して再生準備状態にする
+    int	v = mono ? monoVoiceOfChannel(dEvt.ch):-1;
+    
+    int releasedCh;
+    v = mVoiceManager.AllocVoice(getKeyOnPriority(dEvt.ch, dEvt.data1), dEvt.ch, dEvt.uniqueID,
+                                 v, &releasedCh, &legato);
+    if (legato && !isMonoLegato(dEvt.ch, dEvt.data1)) {
+        // マルチトリガー: 鳴っている音を止めて（他のチャンネルの音を奪ったときと同じ）、キーオンし直す
+        legato = false;
+        releasedCh = dEvt.ch;
+    }
+    if (legato) {
+        dEvt.setLegato();  // レガートフラグ
+    }
+    
+    if (v != -1) {
+        handleNoteOnFirst(v, dEvt.ch, dEvt.data1, dEvt.data2, legato, releasedCh);
+        // 上位4bitに確保したボイス番号を入れる
+        dEvt.setAllocedVo(v);
+    }
+    mDelayedEvt.push_back(dEvt);
+}
+
+//-----------------------------------------------------------------------------
+void MidiDriverBase::clearMonoNotes(int ch)
+{
+    mMonoNotes[ch].count = 0;
+}
+
+//-----------------------------------------------------------------------------
+void MidiDriverBase::pushMonoNote(int ch, uint8_t note, uint8_t velo, uint32_t uniqueID)
+{
+    MonoNoteStack &stack = mMonoNotes[ch];
+    removeMonoNote(ch, uniqueID);
+    if (stack.count >= kMonoStackSize) {
+        // 一杯なら一番古いノートを忘れる
+        for (int i=1; i<stack.count; i++) {
+            stack.notes[i - 1] = stack.notes[i];
+        }
+        stack.count--;
+    }
+    stack.notes[stack.count].note = note;
+    stack.notes[stack.count].velo = velo;
+    stack.notes[stack.count].uniqueID = uniqueID;
+    stack.count++;
+}
+
+//-----------------------------------------------------------------------------
+void MidiDriverBase::removeMonoNote(int ch, uint32_t uniqueID)
+{
+    MonoNoteStack &stack = mMonoNotes[ch];
+    int dst = 0;
+    for (int i=0; i<stack.count; i++) {
+        if (stack.notes[i].uniqueID != uniqueID) {
+            stack.notes[dst++] = stack.notes[i];
+        }
+    }
+    stack.count = dst;
+}
+
+//-----------------------------------------------------------------------------
+bool MidiDriverBase::retriggerMonoNote( const MIDIEvt *noteOff )
+{
+    // ノートオフされたノートがモノモードのボイスで鳴っていて（キーオン待ちも含む）、
+    // まだ押さえているノートがあれば、ボイスを止めずに一番最後に押したノートを鳴らす
+    const int ch = noteOff->ch;
+    const MonoNoteStack &stack = mMonoNotes[ch];
+    if (!mMonoNoteStack || stack.count == 0) {
+        return false;
+    }
+    if (!isMonoMode(ch, noteOff->data1)) {
+        return false;
+    }
+    const int v = monoVoiceOfChannel(ch);
+    if (!mVoiceManager.IsPlayingVoice(v) ||
+        mVoiceManager.GetVoiceMidiCh(v) != ch ||
+        mVoiceManager.GetVoiceUniqueID(v) != static_cast<int>(noteOff->uniqueID)) {
+        // 鳴っている音ではない（もう他のノートに替わっているか、他のチャンネルに奪われた）
+        return false;
+    }
+    const MonoNote prev = stack.notes[stack.count - 1];
+    if (!isMonoMode(ch, prev.note) || !isPatchLoaded(ch, prev.note)) {
+        return false;
+    }
+    
+    MIDIEvt evt = *noteOff;
+    evt.type = NOTE_ON;
+    evt.data1 = prev.note;
+    evt.data2 = prev.velo;
+    evt.uniqueID = prev.uniqueID;
+    evt.toWaitCycles = GetNoteOffIntervalCycles();
+    evt.vo = 0;
+    startNoteOn(&evt);
+    return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -314,11 +448,11 @@ bool MidiDriverBase::doDelayedEvents( const MIDIEvt *evt )
             
         case NOTE_ON:
         {
-            int     midiCh = evt->ch & 0x0f;
+            int     midiCh = evt->ch;
             int     note = evt->data1 & 0x7f;
             
             //ボイスを取得
-            int v = (evt->ch >> 4) & 0x0f;
+            int v = evt->getAllocedVo();
             
             //mPlayVo に v が含まれていなかったら鳴らさない
             if (
@@ -477,7 +611,7 @@ void MidiDriverBase::handleControlChange( int ch, int controlNum, int value )
             break;
             
         case 123://All Note Off
-            AllNotesOff();
+            AllNotesOffInSlot(ch);
             break;
             
         default:
