@@ -16,19 +16,19 @@
 * Audio Units, VST2.4 VST3 に対応したホストアプリケーション
 
 ### Windows版
-* Windows Vista 以降のVST2.4 VST3に対応したホストアプリケーション(32/64bit)
+* Windows Vista 以降のVST2.4 VST3に対応したホストアプリケーション(64bit)
 
 ## 動作確認済ホスト
 ### macOS
 
 * Logic Pro 12.4 (Intel,Apple Silicon) (macOS 15.7.9)
 * Ableton Live 12.4.17
-* Cubase 15.0.10.164
+* Cubase 15.0.10
 * Reaper 7.86
 
 ### Windows
 
-* Cubase 11 (32/64bit) (Windows 11)
+* Cubase 12.0.51 (64bit) (Windows 11)
 * Reaper 7.86
 
 ## Mac版とWindows版の違い
