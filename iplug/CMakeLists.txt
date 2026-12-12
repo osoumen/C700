@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14)
-project(C700 VERSION 1.0.0)
+project(C700 VERSION 3.0.0)
 
 # 先に iplug/setup.sh を実行して、サブモジュールと SDK へのリンクを用意しておく
 set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/deps/iPlug2" CACHE PATH "iPlug2 root directory")

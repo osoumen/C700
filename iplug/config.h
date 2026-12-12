@@ -3,9 +3,9 @@
 #pragma once
 
 #define PLUG_NAME "C700"
-#define PLUG_MFR "VeMa"
-#define PLUG_VERSION_HEX 0x00010000
-#define PLUG_VERSION_STR "1.0.0"
+#define PLUG_MFR "osoumen"
+#define PLUG_VERSION_HEX 0x00030000
+#define PLUG_VERSION_STR "3.0.0"
 #define PLUG_UNIQUE_ID 'C700'
 #define PLUG_MFR_ID 'VeMa'
 #define PLUG_URL_STR "https://github.com/osoumen/C700"
