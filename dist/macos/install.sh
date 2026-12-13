@@ -1,30 +1,46 @@
 #!/bin/bash
-# Usage: ./install.sh [--system] [--clean-other] [-h|--help]
-#
-#   (no option)    Install to ~/Library/Audio/Plug-Ins (no administrator privileges required)
-#   --system       Install to /Library/Audio/Plug-Ins (requires sudo)
-#   --clean-other  Delete the plugin with the same name from the other location.
-#                  (Warning only if not specified)
+# Usage: ./install.sh [--user | --system] [--clean-other] [-h|--help]
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN_NAME="C700"
 
+# Default for new installations (if no existing installation is found): "user" or "system"
+DEFAULT_SCOPE="user"
+
 USER_BASE="$HOME/Library/Audio/Plug-Ins"
 SYSTEM_BASE="/Library/Audio/Plug-Ins"
 
-MODE="user"
+SCOPE=""
+REASON=""
 CLEAN_OTHER=0
 DUPLICATES_FOUND=0
 
 usage() {
-    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+    cat <<'USAGE'
+Usage: ./install.sh [--user | --system] [--clean-other] [-h|--help]
+
+  (no option)    Update the existing install if one is found;
+                 otherwise do a new install into the default location (user).
+  --user         Install to ~/Library/Audio/Plug-Ins (no admin rights needed)
+  --system       Install to /Library/Audio/Plug-Ins (asks for sudo)
+  --clean-other  Remove same-named plug-ins from the other location
+                 (without this option, only a warning is shown)
+USAGE
 }
 
 for arg in "$@"; do
     case "$arg" in
-        --system)       MODE="system" ;;
+        --user|--system)
+            new_scope="${arg#--}"
+            if [ -n "$SCOPE" ] && [ "$SCOPE" != "$new_scope" ]; then
+                echo "Cannot specify both --user and --system." >&2
+                exit 1
+            fi
+            SCOPE="$new_scope"
+            REASON="specified by option"
+            ;;
         --clean-other)  CLEAN_OTHER=1 ;;
         -h|--help)      usage; exit 0 ;;
         *)
@@ -41,7 +57,30 @@ if [ "$(id -u)" -eq 0 ]; then
     exit 1
 fi
 
-if [ "$MODE" = "system" ]; then
+# Whether this plugin exists in any format at the specified location
+has_plugin() {
+    local base="$1"
+    [ -e "$base/Components/$PLUGIN_NAME.component" ] ||
+    [ -e "$base/VST3/$PLUGIN_NAME.vst3" ] ||
+    [ -e "$base/VST/$PLUGIN_NAME.vst" ]
+}
+
+# If no options are specified, detect the existing installation location and update it.
+if [ -z "$SCOPE" ]; then
+    in_user=0
+    in_system=0
+    has_plugin "$USER_BASE"   && in_user=1   || true
+    has_plugin "$SYSTEM_BASE" && in_system=1 || true
+
+    case "$in_user$in_system" in
+        10) SCOPE="user";   REASON="existing install found in $USER_BASE" ;;
+        01) SCOPE="system"; REASON="existing install found in $SYSTEM_BASE" ;;
+        11) SCOPE="$DEFAULT_SCOPE"; REASON="found in both locations; using the default" ;;
+        *)  SCOPE="$DEFAULT_SCOPE"; REASON="new install; using the default" ;;
+    esac
+fi
+
+if [ "$SCOPE" = "system" ]; then
     BASE="$SYSTEM_BASE"
     OTHER_BASE="$USER_BASE"
     SUDO="sudo"        # Used for operations at the installation destination
@@ -52,6 +91,12 @@ else
     SUDO=""
     OTHER_SUDO="sudo"
 fi
+
+echo "Install location: $BASE ($REASON)"
+if [ "$SCOPE" = "system" ]; then
+    echo "Administrator permission (sudo) is required."
+fi
+echo ""
 
 # install_plugin <Display Name> <File Extension> <Folder Name under 'Plug-Ins'>
 install_plugin() {
@@ -73,7 +118,7 @@ install_plugin() {
     $SUDO xattr -rd com.apple.quarantine "$dst/$name" 2>/dev/null || true
     echo "  → $dst/$name"
 
-    # Check whether a plugin with the same name still exists in the other location
+    # Check whether a plugin with the same name remains in the other location
     if [ -e "$other" ]; then
         if [ "$CLEAN_OTHER" -eq 1 ]; then
             $OTHER_SUDO rm -rf "$other"
@@ -90,7 +135,7 @@ install_plugin "VST3"      "vst3"      "VST3"
 install_plugin "VST2"      "vst"       "VST"
 
 echo ""
-echo "Installation complete! ($MODE: $BASE)"
+echo "Installation complete!"
 
 if [ "$DUPLICATES_FOUND" -eq 1 ]; then
     echo ""
